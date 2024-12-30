@@ -218,8 +218,8 @@ class RewardRecord(BaseModel):
     created_at: Optional[datetime] = None
     timestamp: Optional[int] = 0
     item: Optional[str]
-    upoints: int
-    usd: decimal.Decimal
+    upoints: Optional[int] = 0 
+    usd: Optional[decimal.Decimal] = 0
 
     class Config:
         from_attributes = True

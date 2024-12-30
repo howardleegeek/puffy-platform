@@ -171,7 +171,7 @@ def set_promote_referral(
         db, wallet_db.id, referral_db.owner
     )
     crud.create_reward_record(
-        db=db, event=schema.Event.PROMOTE_REFERRAL, owner=referral_db.owner)
+        db=db, event=schemas.Event.PROMOTE_REFERRAL, wallet=referral_db.owner)
     return SuccessResp()
 
 
@@ -254,7 +254,7 @@ def promote_action(
     ]:
         logger.error("invalid request %s", req.event)
         raise UserError.INVALID_REQUEST.http()
-    record = crud.get_record(db=db, wallet_id=wallet_db.id, event=e.value)
+    record = crud.get_records(db=db, wallet_id=wallet_db.id, event=e.value)
     if record:
         logger.info("user has already done this %s %s", e.value, wallet_db.id)
         return SuccessResp()
