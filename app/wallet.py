@@ -117,9 +117,9 @@ def get_promote_referral(
     # TODO: generate referral for distributor
     wallet_db = crud.get_wallet(
         db=db, address=wallet.address)
-    if wallet_db is None or wallet_db.twitter is None:
+    if wallet_db is None:
         logger.info("wallet not found or twitter not found %s",
-                    wallet.address_b64)
+                    wallet.address)
         raise UserError.INVALID_REQUEST.http()
     # if referral code not found, create it
     if wallet_db.referral is None:
@@ -129,6 +129,8 @@ def get_promote_referral(
             referral_code = str(uuid.uuid4()))
         wallet_db.referral = referral
         db.commit()
+    else:
+        referral = wallet_db.referral
     return schemas.Referral.model_validate(referral)
 
 
@@ -142,22 +144,121 @@ def set_promote_referral(
     wallet: WalletAuthDep,
     db: DbDep
 ) -> SuccessResp:
-    # TODO: generate referral for distributor
+    # check if wallet address is valid 
     wallet_db = crud.get_wallet(
         db=db, address=wallet.address)
     if wallet_db is None:
         logger.info("wallet not found or twitter not found %s",
-                    wallet.address_b64)
+                    wallet.address)
         raise UserError.INVALID_REQUEST.http()
-    # if referral code not found, create it
+    # check if referral code is valid
     referral_db = crud.get_referral(
         db=db, referral_code=req.referral_code)
-    if referral_db is None or referral_db.owner == wallet_db.id:
-        logger.info("referral code not found or user own it: %s", req.referral_code)
+    if referral_db is None:
+        logger.info("referral code not found: %s", req.referral_code)
         raise UserError.INVALID_REF_CODE.http()
-    create_promote_referral(
+    if referral_db.owner == wallet_db.id:
+        logger.info("can not use your own referral %s", req.referral_code)
+        raise UserError.INVALID_REF_CODE.http()
+    p_ref_db = crud.get_promote_referral_relation(db=db, referee=wallet_db.id)
+    if p_ref_db is not None:
+        logger.info("already used refferal code %s", wallet.id)
+        raise UserError.INVALID_REF_CODE.http()
+    if referral_db.owner == wallet_db.id:
+        logger.info("can not use your own referral %s", req.referral_code)
+        raise UserError.INVALID_REQUEST.http()
+    crud.create_promote_referral_relation(
         db, wallet_db.id, referral_db.owner
     )
+    crud.create_reward_record(
+        db=db, event=schema.Event.PROMOTE_REFERRAL, owner=referral_db.owner)
+    return SuccessResp()
+
+
+@router.get("/records")
+def get_records(
+    wallet: WalletAuthDep,
+    db: DbDep
+) -> List[schemas.RewardRecord]:
+    logger.info("get wallet records %s", wallet.id)
+    records_db = crud.get_records(db=db, wallet_id=wallet.id)
+    records = []
+    for r in records_db:
+        record = schemas.RewardRecord.model_validate(r) 
+        record.timestamp = int(record.created_at.timestamp())
+        records.append(record)
+    return records
+
+class TwitterOauth(BaseModel):
+    auth_code: str
+
+
+@router.post("/twitter-oauth")
+def twitter_oauth(
+    req: TwitterOauth,
+    wallet: WalletAuthDep,
+    db: DbDep,
+    settings: SettingsDep
+) -> SuccessResp:
+    twitter_id = oauth.twitter_oauth(
+        settings.twitter_id,
+        settings.twitter_secret,
+        req.auth_code,
+        settings.twitter_redirect_url
+    )
+    if twitter_id is None:
+        logger.info("oauth failed")
+        raise UserError.INVALID_REQUEST.http()
+    wallet_db = crud.get_wallet(
+        db=db, address=wallet.address)
+    if wallet_db is None:
+        logger.info("wallet not found %s", wallet.address)
+        raise UserError.WALLET_NOT_FOUND.http()
+    try:
+        wallet_db.twitter = twitter_id
+        crud.create_reward_record(db=db, event=schemas.Event.TWITTER_AUTH, wallet=wallet_db.id)
+        db.commit()
+        return SuccessResp()
+    except Exception as err:
+        logger.error("update twitter for wallet %s failed", wallet_db.id)
+        raise ServerError.DB_ERROR.http()
+
+
+class PromoteReq(BaseModel):
+    event: str
+
+
+@router.post("/promote-action")
+def promote_action(
+    req: PromoteReq,
+    wallet: WalletAuthDep,
+    db: DbDep,
+) -> SuccessResp:
+    logger.info("promote action complete %s %s", wallet.id, req.event) 
+    wallet_db = crud.get_wallet(
+        db=db, address=wallet.address)
+    if wallet_db is None:
+        logger.info("wallet not found %s", wallet.address)
+        raise UserError.WALLET_NOT_FOUND.http()
+    try:
+        e = schemas.Event(req.event)
+    except Exception as err:
+        logger.error("invalid request %s", req.event)
+        raise UserError.INVALID_REQUEST.http()
+    if e not in [
+        schemas.Event.TWITTER_FOLLOW_PUFFY,
+        schemas.Event.TWITTER_FOLLOW_SOON,
+        schemas.Event.TWITTER_RETWEET,
+        schemas.Event.DISCORD_JOIN_PUFFY,
+        schemas.Event.DISCORD_JOIN_SOON,
+    ]:
+        logger.error("invalid request %s", req.event)
+        raise UserError.INVALID_REQUEST.http()
+    record = crud.get_record(db=db, wallet_id=wallet_db.id, event=e.value)
+    if record:
+        logger.info("user has already done this %s %s", e.value, wallet_db.id)
+        return SuccessResp()
+    crud.create_reward_record(db=db, event=e, wallet=wallet_db.id)
     return SuccessResp()
 
 
@@ -171,7 +272,7 @@ def get_referral(
         db=db, address=wallet.address)
     if wallet_db is None or wallet_db.twitter is None:
         logger.info("wallet not found or twitter not found %s",
-                    wallet.address_b64)
+                    wallet.address)
         raise UserError.INVALID_REQUEST.http()
     # if referral code not found, create it
     if wallet_db.referral is None:
@@ -205,13 +306,11 @@ def get_wallet_info(
     db: DbDep
 ) -> schemas.Wallet:
     logger.info("get wallet balance %s", wallet.id)
-    wallet_db = crud.get_wallet_by_address_b64(
-        db=db, address_b64=wallet.address_b64)
+    wallet_db = crud.get_wallet(
+        db=db, address=wallet.address)
     if wallet_db is None:
         logger.info("wallet not found %s", wallet.id)
         raise UserError.WALLET_NOT_FOUND.http()
-    fo_tokens = crud.get_founder_token(
-        db=db, address_b64=wallet.address_b64)
     unclaimed_fo_tokens = [t for t in fo_tokens if t.claimed is False]
     claimed_fo_token_count = len(fo_tokens) - len(unclaimed_fo_tokens)
     if wallet_db.balance.founder_token == 0:
@@ -251,23 +350,6 @@ def get_cash_back(
     db.commit()
     return SuccessResp()
 
-@router.get("/records")
-def get_records(
-    wallet: WalletAuthDep,
-    db: DbDep
-) -> List[schemas.RewardRecord]:
-    logger.info("get wallet records %s", wallet.id)
-    records_db = crud.get_records(db=db, wallet_id=wallet.id)
-    if not records_db:
-        logger.info("wallet not found %s", wallet.id)
-        raise UserError.WALLET_NOT_FOUND.http()
-    records = []
-    for r in records_db:
-        record = schemas.RewardRecord.model_validate(r) 
-        record.timestamp = int(record.created_at.timestamp())
-        records.append(record)
-    return records
-
 @router.get("/claim-founder-token")
 def claim_founder(
     wallet: WalletAuthDep,
@@ -287,41 +369,6 @@ def claim_founder(
     if result is None:
         raise ServerError.DB_ERROR.http()
     return SuccessResp()
-
-
-class TwitterOauth(BaseModel):
-    auth_code: str
-
-
-@router.post("/twitter-oauth")
-def twitter_oauth(
-    req: TwitterOauth,
-    wallet: WalletAuthDep,
-    db: DbDep,
-    settings: SettingsDep
-) -> SuccessResp:
-    twitter_id = oauth.twitter_oauth(
-        settings.twitter_id,
-        settings.twitter_secret,
-        req.auth_code,
-        settings.twitter_redirect_url
-    )
-    if twitter_id is None:
-        logger.info("oauth failed")
-        raise UserError.INVALID_REQUEST.http()
-    wallet_db = crud.get_wallet_by_address_b64(
-        db=db, address_b64=wallet.address_b64)
-    if wallet_db is None:
-        logger.info("wallet not found %s", wallet.address_b64)
-        raise UserError.WALLET_NOT_FOUND.http()
-    try:
-        wallet_db.twitter = twitter_id
-        db.commit()
-        return SuccessResp()
-    except Exception as err:
-        logger.error("update twitter for wallet %s failed", wallet_db.id)
-        raise ServerError.DB_ERROR.http()
-
 
 
 @router.post("/tg-oauth")
@@ -438,204 +485,4 @@ def get_top500(
 ) -> List[schemas.WalletBrief]:
     return crud.get_top500_wallet(db=db, n=250)
 
-@router.get("/swap_token")
-def swap_token(
-    settings: SettingsDep,
-    wallet: WalletAuthDep,
-    db: DbDep
-) -> TokenResp:
-    if wallet.id != "":
-        logger.info("swap token wallet is must be empty %s", wallet.id)
-        raise UserError.INVALID_REQUEST.http()
-    hex_addr = addr_b64_to_hex(wallet.address_b64)
-    if hex_addr == wallet.address_b64:
-        logger.info("wallet address format failed, hex:%s, b64:%s", hex_addr, wallet.address_b64)
-    wallet_db = crud.get_wallet_by_address_b64(db, wallet.address_b64)
-    new_flag = False
-    # if wallet_db is None or wallet_db.balance.founder_token + wallet_db.balance.friend_token == 0: 
-    #     raise UserError.WALLET_TOKEN_MISSING.http()
-    if wallet_db is None:
-        wallet_db = crud.create_wallet(db, hex_addr, wallet.address_b64)
-        new_flag = True
-    if wallet_db is None:
-        logger.info("wallet creation failed %s", wallet.address_b64)
-        raise ServerError.DB_ERROR.http()
-    token = gen_token_wallet(
-        wallet_db, settings.secret, 3650 * 24 * 3600)
-    logger.debug("mobile token generated %s", token)
-    return TokenResp(token=token, new=new_flag)
-
-
-class TcWallet(BaseModel):
-    name: str
-    image: str 
-    app_name: str 
-    about_url: str 
-    bridge_url: str 
-    universal_url: Optional[str] = None 
-
-class WsInStr(BaseModel):
-    data: str
-
-class WsInInt(BaseModel):
-    data: int
-
-class WsOut(BaseModel):
-    data: Union[str, List[TcWallet]]
-    otype: int
-
-@router.websocket("/wallet-connect")
-async def wallet_connect(
-    websocket: WebSocket,
-    settings: SettingsDep
-):
-    await websocket.accept()
-    tc_wallets = _get_wallets()
-    wallets = [TcWallet.model_validate(w) for w in tc_wallets]
-    connector = None
-    try:
-        data = await websocket.receive_text()
-        tcd = WsInStr.model_validate_json(data)
-        if tcd is None or tcd.data != "connect":
-            logger.info("failed to parse received msg %s", data)
-            return
-        await websocket.send_text(
-            WsOut(data=wallets, otype=1).model_dump_json())
-        data = await websocket.receive_text()
-        tcd = WsInInt.model_validate_json(data)
-        if tcd is None or tcd.data < 0:
-            logger.info("failed to parse receive msg %s", data)
-            return 
-        if tcd.data not in range(0, len(tc_wallets)):
-            logger.info("wallet id not in range")
-            return 
-        connector = TonConnect(manifest_url=settings.manifest_url)
-        generated_url = await connector.connect(tc_wallets[tcd.data])
-        await websocket.send_text(WsOut(data=generated_url, otype=2).model_dump_json())
-        class StatusRecorder():
-            def __init__(self):
-                self.wallet = None
-            def __call__(self, wallet_info):
-                self.wallet = wallet_info
-                unsubscribe()
-        status_changed = StatusRecorder()
-        def status_error(e):
-            logger.error('connect_error: %s', e)
-        unsubscribe = connector.on_status_change(status_changed, status_error)
-        for i in range(20):
-            await asyncio.sleep(10)
-            if status_changed.wallet is None:
-                logger.info("wallet is None %d", i)
-            else:
-                logger.info("wallet is not None %d", i)
-                address_b64 = addr_hex_to_b64(
-                    status_changed.wallet.account.address, 
-                    settings.test_net)
-                await websocket.send_text(
-                    WsOut(otype=3,
-                        data=gen_token_wallet(
-                        wallet=models.Wallet(id="", address_b64=address_b64), 
-                        secret=settings.secret,
-                        exp=600)).model_dump_json())
-                break
-    except Exception as err:
-        logger.error("websocket or tonconnect failed %s", err)
-    finally:
-        logger.info("close websocket")
-        logger.info("Waiting 2 minutes to disconnect...")
-        if connector:
-            if not connector.connected:
-                return
-            asyncio.create_task(connector.disconnect())
-            for _ in range(120):
-                await asyncio.sleep(1)
-                if not connector.connected:
-                    logger.info("Disconnected")
-                    break
-        logger.info("App is closed")
-
-@router.websocket("/wallet-connect-u")
-async def wallet_connect_u(
-    websocket: WebSocket,
-    settings: SettingsDep
-):
-    await websocket.accept()
-    tg_wallet = {
-            'name': 'Wallet', 
-            'image': 'https://wallet.tg/images/logo-288.png', 
-            'about_url': 'https://wallet.tg/', 
-            'app_name': 'telegram-wallet', 
-            'bridge_url': 'https://bridge.ton.space/bridge',
-            "universal_url": "https://t.me/wallet?attach=wallet&mode=compact"}
-    connector = None
-    try:
-        data = await websocket.receive_text()
-        tcd = WsInStr.model_validate_json(data)
-        if tcd is None or tcd.data != "connect":
-            logger.info("failed to parse received msg %s", data)
-            return
-        class StatusRecorder():
-            def __init__(self):
-                self.wallet = None
-            def __call__(self, wallet_info):
-                self.wallet = wallet_info
-                unsubscribe()
-        status_changed = StatusRecorder()
-        def status_error(e):
-            logger.error('connect_error: %s', e)
-        connector = TonConnect(manifest_url=settings.manifest_url)
-        generated_url = await connector.connect(tg_wallet)
-        tc_url = _extract_deep_link(generated_url)
-        await websocket.send_text(WsOut(data=tc_url, otype=2).model_dump_json())
-        class StatusRecorder():
-            def __init__(self):
-                self.wallet = None
-            def __call__(self, wallet_info):
-                self.wallet = wallet_info
-                unsubscribe()
-        status_changed = StatusRecorder()
-        def status_error(e):
-            logger.error('connect_error: %s', e)
-        unsubscribe = connector.on_status_change(status_changed, status_error)
-        for i in range(20):
-            await asyncio.sleep(10)
-            if status_changed.wallet is None:
-                logger.info("wallet is None %d", i)
-            else:
-                logger.info("wallet is not None %d", i)
-                address_b64 = addr_hex_to_b64(
-                    status_changed.wallet.account.address, 
-                    settings.test_net)
-                await websocket.send_text(
-                    WsOut(otype=3,
-                        data=gen_token_wallet(
-                        wallet=models.Wallet(id="", address_b64=address_b64), 
-                        secret=settings.secret,
-                        exp=600)).model_dump_json())
-                break
-    except Exception as err:
-        logger.error("websocket or tonconnect failed %s", err)
-    finally:
-        logger.info("close websocket")
-        logger.info("Waiting 2 minutes to disconnect...")
-        if connector:
-            if not connector.connected:
-                return
-            asyncio.create_task(connector.disconnect())
-            for _ in range(120):
-                await asyncio.sleep(1)
-                if not connector.connected:
-                    logger.info("Disconnected")
-                    break
-        logger.info("App is closed")
-
- 
-@lru_cache(maxsize=1)
-def _get_wallets():
-    wallets = TonConnect.get_wallets()
-    for i, w in enumerate(wallets):
-        if w['name'] == 'Tonkeeper':
-            wallets.insert(0, wallets.pop(i))
-            break
-    return wallets
 

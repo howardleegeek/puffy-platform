@@ -51,10 +51,13 @@ class Event(Enum):
     PROMOTE_REFERRAL = "promote_referral"
     PROMOTE_REFEREE = "promote_referee"
     TWITTER_AUTH = "twitter_auth"
-    TWITTER_FOLLOW = "twitter_follow"
+    TWITTER_FOLLOW_PUFFY = "twitter_follow_puffy"
+    TWITTER_FOLLOW_SOON = "twitter_follow_soon"
     TWITTER_RETWEET = "twitter_retweet"
     TG_AUTH = "tg_auth"
     TG_JOIN_GROUP = "tg_join_group"
+    DISCORD_JOIN_PUFFY = "discord_join_puffy"
+    DISCORD_JOIN_SOON = "discord_join_soon"
     
 
 class BaseModel(PydanticBaseModel):

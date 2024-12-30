@@ -36,7 +36,7 @@ def parse_token_wallet(token: Optional[str], secret: str) -> Optional[schemas.Wa
         payload = jwt.decode(token, secret, algorithms=["HS256"])
         return schemas.Wallet(
             id=payload.get("id"),
-            address_b64=payload.get("address")
+            address=payload.get("address")
         )
     except jwt.ExpiredSignatureError:
         logger.info("expired token %s", token)

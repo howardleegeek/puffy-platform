@@ -319,15 +319,15 @@ def update_shipping_address(
         return None
 
 
-def get_records(db: Session, wallet_id: str) -> List[models.RewardRecord]:
+def get_records(db: Session, **kwargs) -> List[models.RewardRecord]:
     try:
-        logger.info("get reward %s", wallet_id)
+        logger.info("get reward %s", kwargs)
         return db.scalars(
             select(models.RewardRecord)
-            .filter_by(wallet_id=wallet_id)
-        ).all()
+            .filter_by(**kwargs)
+        ).unique().all()
     except Exception as err:
-        logger.error("get records failed %s %s", wallet_id, err)
+        logger.error("get records failed %s %s", kwargs, err)
         return []
 
 def get_latest_daily_reward(db: Session, wallet_id: str) -> Optional[int]:
@@ -442,17 +442,41 @@ def create_referral_relation(db: Session, child: str, parent: str):
         db.rollback()
 
 
-def create_promote_referral(db: Session, child: str, parent: str):
+def create_promote_referral_relation(db: Session, referee: str, referrer: str):
     try:
-        exists = db.scalars(
-            select(models.PromoteReferral)
-            .filter_by(child=child)
-            .filter_by(parent=parent)
-        ).first()
-        if exists is not None:
-            return
-        db.add(models.PromoteReferral(child=child, parent=parent))
+        db.add(models.PromoteReferral(referee=referee, referrer=referrer))
         db.commit()
     except Exception as err:
-        logger.error("create tiered reward failed %s %s", child, err)
+        logger.error("create tiered reward failed %s %s %s", referee, referrer, err)
         db.rollback()
+
+def get_promote_referral_relation(db: Session, **kwargs) -> Optional[models.PromoteReferral]:
+    try:
+        results = db.scalars(
+                select(models.PromoteReferral)
+                .filter_by(**kwargs)).unique().all()
+        if len(results) > 0:
+            return results[0]
+        return None
+    except Exception as err:
+        logger.error("query promote referral failed %s, %s", kwargs, err)
+        return None
+
+
+def create_reward_record(db: Session, event: schemas.Event, wallet: str):
+    try:
+        event_time = datetime.now() 
+        record = models.RewardRecord(
+            wallet_id=wallet,
+            item="puffy-promote",
+            created_at=event_time,
+            points=0,
+            usd=0,
+            event=event.value)
+        db.add(record)
+        db.commit()
+    except Exception as err:
+        logger.error("create reward record failed %s", err)
+        db.rollback()
+
+
