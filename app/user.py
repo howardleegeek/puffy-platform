@@ -3,7 +3,7 @@ from .error import UserError, ServerError
 from .utils import DbDep, SuccessResp, SettingsDep, sessions, security
 from fastapi import FastAPI, Depends, Request, HTTPException, Header
 from pydantic import BaseModel
-from app.nflib import *
+from app.lib import *
 from typing_extensions import Annotated
 from app.db import crud, models, schemas, engine, SessionLocal
 from sqlalchemy.orm import Session
@@ -52,11 +52,6 @@ class Assignment(BaseModel):
 class AssignFounderToken(BaseModel):
     payment_id: str
     assignments: List[Assignment]
-
-
-class AllOrders(BaseModel):
-    founder_orders: List[schemas.StripePayment]
-    orders: List[schemas.Order]
 
 
 class SessionInfo(BaseModel):
@@ -155,9 +150,7 @@ def get_user_info(
     for o in orders:
         # orders created in uphone website
         d_o = schemas.Order.model_validate(o)
-        sp = find_stripe_payment(stripe_payments, d_o.id)
         if sp:
-            d_o.stripe_payment = schemas.StripePayment.model_validate(sp)
             d_o.ton_payment = None
             d_o.list_price = sp.paid_amount / 100
         else:
@@ -165,54 +158,6 @@ def get_user_info(
         display_orders.append(d_o)
     return display_orders
 
-
-def find_stripe_payment(
-    stripe_payments: List[models.StripePayment], 
-    order_id: str
-) -> Optional[models.StripePayment]:
-    if stripe_payments is None:
-        return None
-    for p in stripe_payments:
-        if p.order_id == order_id:
-            return p
-    return None
-
-
-@router.post("/assign-founder-token")
-def assign_founder_token(
-    req: AssignFounderToken,
-    user: UserAuthDep,
-    db: DbDep
-) -> SuccessResp:
-    logger.info("assign founder token %s", req)
-    payment = crud.get_stripe_payment(db=db, payment_id=req.payment_id)
-    if (
-        payment is None or
-        payment.email is None or
-        user.email is None or
-        payment.email.lower() != user.email.lower()
-    ):
-        logger.info(
-            "payment id %s not exists or not belong to user %s",
-            req.payment_id, user.id)
-        raise UserError.INVALID_REQUEST.http()
-    unclaimed_tokens = [
-        t for t in payment.founder_tokens if t.claimed is False]
-    logger.info("unclaimed token %s", len(unclaimed_tokens))
-    token_no = 0
-    try:
-        for t in unclaimed_tokens:
-            t.owner = None
-        for assignment in req.assignments:
-            for _ in range(assignment.count):
-                unclaimed_token = unclaimed_tokens[token_no]
-                unclaimed_token.owner = assignment.owner
-                token_no += 1
-        db.commit()
-        return SuccessResp()
-    except Exception as err:
-        logger.error("update founder token owner failed %s", err)
-        raise UserError.INVALID_REQUEST.http()
 
 
 class Currency(Enum):

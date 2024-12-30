@@ -16,3 +16,6 @@ pycountry
 strenum
 schedule
 websockets
+base58
+PyYAML>=6.0
+

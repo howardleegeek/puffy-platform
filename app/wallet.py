@@ -83,14 +83,14 @@ def verify(
     sol_verifier: SolVerifierDep,
     db: DbDep
 ) -> TokenResp:
-    session_data = sessions.get_session(verify.session_id)
+    session_data = sessions.get_session(req.session_id)
     if not session_data:
-        logger.info("session id not found %s", verify.session_id)
+        logger.info("session id not found %s", req.session_id)
         raise UserError.INVALID_SESSION.http()
 
     message = session_data.message
     if not message:
-        logger.info("session data not found %s", verify.session_id)
+        logger.info("session data not found %s", req.session_id)
         raise UserError.INVALID_SESSION.http()
 
     result = sol_verifier.verify(
@@ -99,7 +99,7 @@ def verify(
         req.address
         )
     if result is False:
-        logger.info("invalid signature %s", verify.proof)
+        logger.info("invalid signature %s", req.address)
         raise UserError.INVALID_SIGNATURE.http()
 
     wallet = crud.create_or_get_wallet(db, req.address)

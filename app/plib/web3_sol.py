@@ -1,6 +1,11 @@
 from base58 import b58decode
 from nacl.signing import VerifyKey
 from nacl.exceptions import BadSignatureError
+import logging
+
+
+logger = logging.getLogger(__name__)
+
 
 class SolSignatureVerifier:
         
@@ -11,17 +16,17 @@ class SolSignatureVerifier:
             decoded_signature = b58decode(signature)
             
             # Create a VerifyKey instance from the public key
-            verify_key = VerifyKey(decoded_public_key)
+            verify_key = VerifyKey(bytes(decoded_public_key))
             
             # Verify the signature
-            verify_key.verify(message, decoded_signature)
+            verify_key.verify(message, bytes(decoded_signature))
             return True
             
-        except BadSignatureError:
+        except BadSignatureError as err:
+            logger.info("invalid signature %s %s %s", public_key, signature, err)
             return False
-        except Exception as e:
-            raise ValueError(f"Invalid input: {str(e)}")
-
+        except Exception as err:
+            logger.info("verify signature failed %s %s %s", public_key, signature, err)
 
 if __name__ == '__main__':
     verifier = SolSignatureVerifier()

@@ -9,7 +9,7 @@ from sqlalchemy import select, insert, update, delete, or_, desc, asc
 from sqlalchemy.orm import joinedload
 import decimal
 from functools import lru_cache
-from app.nflib.utils import sha256, gen_random_id
+from app.lib.utils import sha256, gen_random_id
 
 logger = logging.getLogger("up")
 
@@ -237,21 +237,6 @@ def create_nft_order(
         return None
 
 
-def get_stripe_payment_by_email(
-        db: Session,
-        email: str
-) -> List[models.StripePayment]:
-    try:
-        return db.scalars(
-            select(models.StripePayment)
-            .options(joinedload(models.StripePayment.founder_tokens, innerjoin=True))
-            .where(models.StripePayment.email == email)
-        ).unique().all()
-    except Exception as err:
-        logger.error("get payments failed %s %s", email, err)
-        return []
-
-
 def get_nft_items(
         db: Session,
         **kwargs
@@ -265,52 +250,6 @@ def get_nft_items(
         logger.error(f"get nft failed {kwargs} {err}")
         return []
     
-
-def get_stripe_payment(
-        db: Session,
-        payment_id: str
-) -> Optional[models.StripePayment]:
-    try:
-        return db.scalars(
-            select(models.StripePayment)
-            .join(models.FounderToken)
-            .where(models.StripePayment.id == payment_id)
-            .limit(1)
-        ).first()
-    except Exception as err:
-        logger.error("get payments failed %s %s", email, err)
-        return None
-
-def get_stripe_payment_by_order(
-        db: Session,
-        order_id: str
-) -> Optional[models.StripePayment]:
-    try:
-        return db.scalars(
-            select(models.StripePayment)
-            .where(models.StripePayment.order_id == order_id)
-            .limit(1)
-        ).first()
-    except Exception as err:
-        logger.error("get payment with order_id failed %s %s", order_id, err)
-        return None
-
-def claim_founder_token(
-        db: Session,
-        tokens: List[models.FounderToken],
-        wallet: models.Wallet):
-    # claim founder changes founder table and balance table.
-    try:
-        for t in tokens:
-            t.claimed = True
-            record = wallet.add_founder_token()
-            db.add(record)
-        db.commit()
-        return "success"
-    except Exception as err:
-        logger.error("claim founder token failed %s", err)
-        return None
-
 
 def get_order(db: Session, order_id: str) -> Optional[models.Order]:
     try:

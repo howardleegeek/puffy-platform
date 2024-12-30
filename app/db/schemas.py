@@ -47,7 +47,7 @@ class Event(Enum):
     REFEREE = "referee"
     REFERRAL = "referral"
     INDIRECT_REFERRAL = "indirect_referral"
-    PURCASE = "purchase"
+    PURCHASE = "purchase"
     PROMOTE_REFERRAL = "promote_referral"
     PROMOTE_REFEREE = "promote_referee"
     TWITTER_AUTH = "twitter_auth"
@@ -198,7 +198,6 @@ class Order(BaseModel):
     updated_at: Optional[datetime] = None
     list_price: Optional[decimal.Decimal] = 0 # amount usdt
     ton_payment: Optional[TonPayment] = None
-    stripe_payment: Optional[StripePayment] = None
     shipping_address: Optional[ShippingAddress] = None
     shipping_track: Optional[List[ShippingTrack]] = []
     shipping_status: Optional[str] = None

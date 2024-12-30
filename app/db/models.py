@@ -85,7 +85,7 @@ class Wallet(BaseTable):
 
     id: Mapped[str] = mapped_column(String(255), primary_key=True)
     address: Mapped[str] = mapped_column(String(255), unique=True, index=True)
-    address_hex: Mapped[str] = mapped_column(String(255), index=True)
+    address_hex: Mapped[str] = mapped_column(String(255), index=True, nullable=True)
     twitter:  Mapped[str] = mapped_column(
         String(255), index=True, nullable=True)
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime)
@@ -291,8 +291,6 @@ class TonPayment(BaseTable):
     bounce = mapped_column(Boolean)
     bounced = mapped_column(Boolean)
     matched = mapped_column(Boolean)
-    friend_token: Mapped["FriendToken"] = relationship(
-        back_populates="ton_payment")
     order: Mapped["Order"] = relationship(
         back_populates="ton_payment"
     )
