@@ -32,6 +32,7 @@ def twitter_oauth(
             'grant_type': 'authorization_code',
             'redirect_uri': redirect_url,
             'code_verifier': 'challenge',
+            'client_id': client_id,
         }
         headers = {
             'Content-Type': 'application/x-www-form-urlencoded',
