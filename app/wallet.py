@@ -261,6 +261,26 @@ def promote_action(
     crud.create_reward_record(db=db, event=e, wallet=wallet_db.id)
     return SuccessResp()
 
+@router.get("promote-referrer")
+def get_promote_referer(
+    wallet: WalletAuthDep,
+    db: DbDep
+) -> schemas.PromoteInfo:
+    wallet_db = crud.get_wallet(
+        db=db, address=wallet.address)
+    if wallet_db is None:
+        logger.info("wallet not found %s", wallet.address)
+        raise UserError.WALLET_NOT_FOUND.http()
+    relation = crud.get_promote_referral_relation(db=db, referee=wallet_db.id)
+    if relation is None:
+        referrer = None
+    else:
+        referrer_wallet_db = crud.get_wallet(db=db, id=relation.referrer)
+        referrer = referrer_wallet_db.address
+    return schemas.PromoteInfo(
+        referrer=referrer
+    )
+
 
 @router.get("/referral")
 def get_referral(

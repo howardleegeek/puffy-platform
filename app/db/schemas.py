@@ -80,6 +80,8 @@ class Balance(BaseModel):
     class Config:
         from_attributes = True
 
+class PromoteInfo(BaseModel):
+    referrer: Optional[str] = None
 
 class NftItem(BaseModel):
     name: str = Field(max_length=255)
