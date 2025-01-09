@@ -2,7 +2,7 @@ from .config import Settings, get_settings
 from .error import UserError, ServerError
 from fastapi import FastAPI, Depends, Request, HTTPException
 from pydantic import BaseModel
-from app.lib import *
+from app.plib import *
 from app.ext_service import *
 from typing_extensions import Annotated
 from app.db import crud, models, schemas, engine, SessionLocal
@@ -32,12 +32,13 @@ def get_tg_service():
     return TgService(settings.tg_bot_token)
 
 
-def get_sol_sign():
-    return SolSignatureVerifier()
+def get_sol():
+    settings = get_settings()
+    return SolWrapper(key=settings.sol_key)
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 TgServiceDep = Annotated[TgService, Depends(get_tg_service)]
-SolVerifierDep = Annotated[SolSignatureVerifier, Depends(get_sol_sign)]
+SolDep = Annotated[SolWrapper, Depends(get_sol)]
 DbDep = Annotated[Session, Depends(get_db)]
 security = HTTPBearer()
 settings = get_settings()
