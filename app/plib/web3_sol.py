@@ -1,13 +1,16 @@
-from base58 import b58decode
-from nacl.signing import VerifyKey
+from base58 import b58decode, b58encode
+from nacl.signing import VerifyKey, SigningKey
 from nacl.exceptions import BadSignatureError
 import logging
+from pydantic import BaseModel, TypeAdapter
 
 
 logger = logging.getLogger(__name__)
 
 
-class SolSignatureVerifier:
+class SolWrapper(BaseModel):
+
+    key: str
         
     def verify(self, message: bytes, signature: str, public_key: str) -> bool:
         try:
@@ -28,8 +31,20 @@ class SolSignatureVerifier:
         except Exception as err:
             logger.info("verify signature failed %s %s %s", public_key, signature, err)
 
+    def sign(self, message: str) -> str:
+        try:
+            message_b = b58decode(message)
+            decoded_key = b58decode(self.key)
+            sol_key = SigningKey(decoded_key)
+            signed_msg = sol_key.sign(bytes(message_b))
+            return b58encode(signed_msg).decode("utf-8")
+        except Exception as err:
+            logger.info("sign message failed %s %s", message, err)
+            return None
+        
+             
 if __name__ == '__main__':
-    verifier = SolSignatureVerifier()
+    verifier = SolWrapper("some_key")
     message = b"Hello, world!"
     signature = "signature"
     public_key = "public_key"

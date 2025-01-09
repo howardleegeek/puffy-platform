@@ -80,7 +80,7 @@ class TokenResp(BaseModel):
 def verify(
     req: WalletVerify,
     settings: SettingsDep,
-    sol_verifier: SolVerifierDep,
+    sol: SolDep,
     db: DbDep
 ) -> TokenResp:
     session_data = sessions.get_session(req.session_id)
@@ -93,7 +93,7 @@ def verify(
         logger.info("session data not found %s", req.session_id)
         raise UserError.INVALID_SESSION.http()
 
-    result = sol_verifier.verify(
+    result = sol.verify(
         bytes(message, "utf-8"),
         req.signature,
         req.address
@@ -224,7 +224,6 @@ def twitter_oauth(
 class PromoteReq(BaseModel):
     event: str
 
-
 @router.post("/promote-action")
 def promote_action(
     req: PromoteReq,
@@ -277,6 +276,51 @@ def get_promote_referrer(
     return schemas.PromoteInfo(
         referrer=referrer
     )
+
+class PromoteCompleteReq(BaseModel):
+    message: str
+
+class PromoteCompleteResp(BaseModel):
+    signature: str 
+
+@router.post("promote-complete")
+def complete_promote(
+    req: PromoteCompleteReq,
+    wallet: WalletAuthDep,
+    sol: SolDep,
+    db: DbDep
+) -> PromoteCompleteResp:
+    wallet_db = crud.get_wallet(
+        db=db, address=wallet.address)
+    if wallet_db is None:
+        logger.info("wallet not found %s", wallet.address)
+        raise UserError.WALLET_NOT_FOUND.http()
+    all_events = [r.event for r in wallet.records]
+    if not complete_check(all_events):
+        logger.info("promote not complete %s", wallet.address)
+        raise UserError.INVALID_REQUEST.http()
+    signature = sol.sign(req.message)
+    if signature is None:
+        logger.info("sign failed %s", wallet.address)
+        raise ServerError.SERVER_BUSY.http()
+    return PromoteCompleteResp(signature=signature)
+
+def complete_check(events: List[str]) -> bool:
+    return True
+    completed_events = [
+        schemas.Event.TWITTER_FOLLOW_PUFFY,
+        schemas.Event.TWITTER_FOLLOW_SOON,
+        schemas.Event.TWITTER_RETWEET,
+        schemas.Event.DISCORD_JOIN_PUFFY,
+        schemas.Event.DISCORD_JOIN_SOON,
+        schemas.Event.TWITTER_AUTH,
+    ]
+    completed_e = [e.value for e in completed_events]
+    if not all(e in events for e in completed_e):
+        return False 
+    if events.count(schemas.Event.PROMOTE_REFERRAL.value) < 2:
+        return False
+    return True
 
 
 @router.get("/referral")
