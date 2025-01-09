@@ -163,10 +163,7 @@ def set_promote_referral(
     p_ref_db = crud.get_promote_referral_relation(db=db, referee=wallet_db.id)
     if p_ref_db is not None:
         logger.info("already used refferal code %s", wallet.id)
-        raise UserError.INVALID_REF_CODE.http()
-    if referral_db.owner == wallet_db.id:
-        logger.info("can not use your own referral %s", req.referral_code)
-        raise UserError.INVALID_REQUEST.http()
+        raise UserError.DOUBLE_REF.http()
     crud.create_promote_referral_relation(
         db, wallet_db.id, referral_db.owner
     )
@@ -261,8 +258,8 @@ def promote_action(
     crud.create_reward_record(db=db, event=e, wallet=wallet_db.id)
     return SuccessResp()
 
-@router.get("promote-referrer")
-def get_promote_referer(
+@router.get("/promote-referrer")
+def get_promote_referrer(
     wallet: WalletAuthDep,
     db: DbDep
 ) -> schemas.PromoteInfo:
