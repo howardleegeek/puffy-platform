@@ -35,8 +35,8 @@ class SolWrapper(BaseModel):
         try:
             message_b = b58decode(message)
             decoded_key = b58decode(self.key)
-            sol_key = SigningKey(decoded_key)
-            signed_msg = sol_key.sign(bytes(message_b))
+            sol_key = SigningKey(bytes(decoded_key)[0:32])
+            signed_msg = sol_key.sign(bytes(message_b))[0:64]
             return b58encode(signed_msg).decode("utf-8")
         except Exception as err:
             logger.info("sign message failed %s %s", message, err)

@@ -1,6 +1,6 @@
 from .config import Settings, get_settings
 from .error import UserError, ServerError
-from .utils import DbDep, SuccessResp, SettingsDep, security, sessions, TgServiceDep, SolVerifierDep
+from .utils import DbDep, SuccessResp, SettingsDep, security, sessions, TgServiceDep, SolDep
 from fastapi import FastAPI, Depends, Request, HTTPException, WebSocket
 from pydantic import BaseModel, TypeAdapter
 from app.lib import *
@@ -283,7 +283,7 @@ class PromoteCompleteReq(BaseModel):
 class PromoteCompleteResp(BaseModel):
     signature: str 
 
-@router.post("promote-complete")
+@router.post("/promote-complete")
 def complete_promote(
     req: PromoteCompleteReq,
     wallet: WalletAuthDep,
@@ -295,7 +295,7 @@ def complete_promote(
     if wallet_db is None:
         logger.info("wallet not found %s", wallet.address)
         raise UserError.WALLET_NOT_FOUND.http()
-    all_events = [r.event for r in wallet.records]
+    all_events = [r.event for r in wallet_db.records]
     if not complete_check(all_events):
         logger.info("promote not complete %s", wallet.address)
         raise UserError.INVALID_REQUEST.http()
