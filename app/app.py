@@ -5,7 +5,7 @@ from .user import router as user_router
 from .wallet import router as wallet_router
 from fastapi import FastAPI, Depends, Request, HTTPException
 from pydantic import BaseModel
-from app.lib import *
+from app.plib import *
 from app.db import crud, models, schemas, engine, SessionLocal
 import logging
 import logging.handlers
@@ -19,8 +19,6 @@ import os
 
 def start_app():
     app = FastAPI(swagger_ui_parameters={"syntaxHighlight": False}, openapi_url="/apidoc/openapi.json")
-    app.mount("/videos", StaticFiles(directory="videos"), name="static")
-    app.include_router(user_router)
     app.include_router(wallet_router)
     settings = get_settings()
     if settings.env == "DEV":
