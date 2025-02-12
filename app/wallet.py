@@ -1,6 +1,6 @@
 from .config import Settings, get_settings
 from .error import UserError, ServerError
-from .utils import DbDep, SuccessResp, SettingsDep, security, sessions, TgServiceDep, SolVerifierDep
+from .utils import DbDep, SuccessResp, SettingsDep, security, sessions, TgServiceDep, SolDep
 from fastapi import FastAPI, Depends, Request, HTTPException, WebSocket
 from pydantic import BaseModel, TypeAdapter
 from app.plib import *
@@ -163,10 +163,7 @@ def set_promote_referral(
     p_ref_db = crud.get_promote_referral_relation(db=db, referee=wallet_db.id)
     if p_ref_db is not None:
         logger.info("already used refferal code %s", wallet.id)
-        raise UserError.INVALID_REF_CODE.http()
-    if referral_db.owner == wallet_db.id:
-        logger.info("can not use your own referral %s", req.referral_code)
-        raise UserError.INVALID_REQUEST.http()
+        raise UserError.DOUBLE_REF.http()
     crud.create_promote_referral_relation(
         db, wallet_db.id, referral_db.owner
     )
@@ -260,8 +257,8 @@ def promote_action(
     crud.create_reward_record(db=db, event=e, wallet=wallet_db.id)
     return SuccessResp()
 
-@router.get("promote-referrer")
-def get_promote_referer(
+@router.get("/promote-referrer")
+def get_promote_referrer(
     wallet: WalletAuthDep,
     db: DbDep
 ) -> schemas.PromoteInfo:
@@ -286,7 +283,7 @@ class PromoteCompleteReq(BaseModel):
 class PromoteCompleteResp(BaseModel):
     signature: str 
 
-@router.post("promote-complete")
+@router.post("/promote-complete")
 def complete_promote(
     req: PromoteCompleteReq,
     wallet: WalletAuthDep,
@@ -298,7 +295,7 @@ def complete_promote(
     if wallet_db is None:
         logger.info("wallet not found %s", wallet.address)
         raise UserError.WALLET_NOT_FOUND.http()
-    all_events = [r.event for r in wallet.records]
+    all_events = [r.event for r in wallet_db.records]
     if not complete_check(all_events):
         logger.info("promote not complete %s", wallet.address)
         raise UserError.INVALID_REQUEST.http()

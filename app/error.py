@@ -18,6 +18,7 @@ class UserError(Enum):
     INVALID_REF_CODE = auto()
     INVALID_RED_CODE = auto()
     INVALID_REQUEST = auto()
+    DOUBLE_REF = auto()
 
     def http(self, status_code: int = 404):
         return HTTPException(status_code=status_code, detail=self.name)
