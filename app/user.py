@@ -3,7 +3,7 @@ from .error import UserError, ServerError
 from .utils import DbDep, SuccessResp, SettingsDep, sessions, security
 from fastapi import FastAPI, Depends, Request, HTTPException, Header
 from pydantic import BaseModel
-from app.lib import *
+from app.plib import *
 from typing_extensions import Annotated
 from app.db import crud, models, schemas, engine, SessionLocal
 from sqlalchemy.orm import Session

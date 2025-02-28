@@ -9,7 +9,7 @@ from sqlalchemy import select, insert, update, delete, or_, desc, asc
 from sqlalchemy.orm import joinedload
 import decimal
 from functools import lru_cache
-from app.lib.utils import sha256, gen_random_id
+from app.plib.utils import sha256, gen_random_id
 
 logger = logging.getLogger("up")
 
