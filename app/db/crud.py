@@ -76,12 +76,13 @@ def create_or_get_wallet(
                      address, err)
         return None
 
+
 def get_referrals(
     db: Session,
     **kwargs
 ) -> List[models.Referral]:
     try:
-        logger.info("get referrals for owner %s", kwargs)
+        logger.info("get referrals with conditions %s", kwargs)
         return db.scalars(
             select(models.Referral)
             .filter_by(**kwargs)
@@ -89,6 +90,7 @@ def get_referrals(
     except Exception as err:
         logger.error("getting referral for %s failed %s", kwargs, err)
         return []
+
 
 def get_referral(
     db: Session,
@@ -100,197 +102,108 @@ def get_referral(
     return None
 
 
-
-def get_user_by_email(
+def get_promote_referrals(
     db: Session,
-    email: str
-) -> Optional[models.User]:
+    **kwargs
+) -> List[models.PromoteReferral]:
     try:
-        logger.info("get user by email %s", email)
+        logger.info("get promote referrals with conditions %s", kwargs)
         return db.scalars(
-            select(models.User)
-            .filter_by(email=email)
-            .limit(1)
-        ).first()
+            select(models.PromoteReferral)
+            .filter_by(**kwargs)
+        ).all()
     except Exception as err:
-        logger.error("get user by email failed %s %s", email, err)
-        return None
+        logger.error("getting promote referral for %s failed %s", kwargs, err)
+        return []
 
 
-def get_user(
+def get_promote_referral(
     db: Session,
-    id: str
-) -> Optional[models.User]:
-    try:
-        logger.info("get user by id %s", id)
-        return db.get(models.User, id)
-    except Exception as err:
-        logger.error("get user by id failed %s %s", id, err)
-        return None
+    **kwargs
+) -> Optional[models.PromoteReferral]:
+    result = get_promote_referrals(db, **kwargs)
+    if len(result) > 0:
+        return result[0]
+    return None
 
 
-def create_user(db: Session, email: str) -> Optional[models.User]:
+def get_products(db: Session, **kwargs) -> List[models.Product]:
     try:
-        user_id = str(uuid.uuid4())
-        user = models.User(
-            id=user_id, email=email, created_at=datetime.now())
-        db.add(user)
-        db.commit()
-        return user
-    except Exception as err:
-        logger.error("create user failed %s %s", email, err)
-        return None
-
-def get_product(db: Session, **kwargs) -> Optional[models.Product]:
-    try:
-        logger.info("get product %s", kwargs)
+        logger.info("get products by condition %s", kwargs)
         return db.scalars(
             select(models.Product)
             .filter_by(**kwargs)
-            .limit(1)
-        ).first()
-    except Exception as err:
-        logger.error("get product failed %s %s", kwargs, err)
-        return None
-
-def get_products(db: Session) -> List[models.Product]:
-    try:
-        logger.info("get products")
-        return db.scalars(
-            select(models.Product)
         ).unique().all()
     except Exception as err:
         logger.error("get products failed %s", err)
         return []
 
 
+def get_product(db: Session, **kwargs) -> Optional[models.Product]:
+    result = get_products(db, **kwargs)
+    if len(result) == 0:
+        return None
+    return result[0]
+
+
 def create_order(
     db: Session,
-    order_id: str,
-    user_id: str,
-    wallet_addr: str,
+    wallet_id: str,
     shipping_addr: schemas.ShippingAddress,
-    item: str,
-    price: str,
-    currency: str,
-    referral: Optional[str] = None,
+    items: List[schemas.OrderItem],
+    referral_code: Optional[str] = None,
+    nft_token_id: Optional[str] = None
 ) -> Optional[str]:
     try:
-        item_type = schemas.ItemType.FOUNDER if redeem else schemas.ItemType.FRIEND
         shipping_address = models.ShippingAddress(
-            name=shipping_addr.name,
-            phone_number=shipping_addr.phone_number,
-            address_line_1=shipping_addr.address_line_1,
-            address_line_2=shipping_addr.address_line_2,
-            city=shipping_addr.city,
-            state=shipping_addr.state,
-            country=shipping_addr.country,
-            postal_code=shipping_addr.postal_code,
-            pcc=shipping_addr.pcc
+            **shipping_addr.model_dump()
         )
+        order_items = [
+            models.OrderItem(**item.model_dump())
+            for item in items
+        ]
+        order_id = str(uuid.uuid4())
         order = models.Order(
             id=order_id,
-            user_id=user_id,
-            address_b64=wallet_addr,
-            qty=1,
-            charge_price=decimal.Decimal(price),
-            charge_currency=currency,
+            wallet_id=wallet_id,
+            price=calculate_price(),
+            currency=currency,
             status=schemas.OrderStatus.NEW.value,
             created_at=datetime.now(),
             shipping_address=shipping_address,
-            referral=referral,
-            item=item,
-            upgrade_status=schemas.UpgradeStatus.CONFIRMED.value,
+            referral_code=referral_code,
+            nft_id=nft_token_id,
+            items=order_items,
             addr_locked=False)
-        db.add(order)
-        db.commit()
-        return "success"
-    except Exception as err:
-        logger.error("create order failed %s %s", order_id, err)
-        return None
-
-def create_nft_order(
-    db: Session,
-    wallet_id: str,
-    address_b64: str,
-    price: str,
-    currency: str,
-    item: str
-) -> Optional[str]:
-    order_id = "nft-" + str(uuid.uuid4())
-    try:
-        order = models.NftOrder(
-            id=order_id,
-            wallet_id=wallet_id,
-            wallet_address=address_b64,
-            qty=1,
-            amount=decimal.Decimal(price),
-            status=schemas.OrderStatus.NEW.value,
-            created_at=datetime.now(),
-            currency=currency,
-            item=item)
         db.add(order)
         db.commit()
         return order_id
     except Exception as err:
-        logger.error("create nft order failed %s %s", order_id, err)
+        logger.error("create order failed %s %s", order_id, err)
         return None
-
-
-def get_nft_items(
-        db: Session,
-        **kwargs
-) -> List[models.NftItem]:
-    try:
-        return db.scalars(
-            select(models.NftItem)
-            .filter_by(**kwargs)
-        ).unique().all()
-    except Exception as err:
-        logger.error(f"get nft failed {kwargs} {err}")
-        return []
     
 
-def get_order(db: Session, order_id: str) -> Optional[models.Order]:
+def get_orders(db: Session, **kwargs) -> List[models.Order]:
     try:
-        logger.info("get order by order id %s", order_id)
-        return db.scalars(
-            select(models.Order)
-            .options(joinedload(models.Order.shipping_track, innerjoin=False))
-            .where(models.Order.id == order_id)
-            .limit(1)
-        ).first()
-    except Exception as err:
-        logger.error("get order id failed %s %s", order_id, err)
-        return None
-
-def get_nft_order(db: Session, **kwargs) -> List[models.Order]:
-    try:
-        logger.info(f"get nft order by wallet id {kwargs}")
-        return db.scalars(
-            select(models.NftOrder)
-            .options(joinedload(models.NftOrder.ton_payment, innerjoin=False)) # might be no ton payment
-            .options(joinedload(models.NftOrder.nft_item, innerjoin=False))  # might be no nft
-            .filter_by(**kwargs)
-        ).unique().all()
-    except Exception as err:
-        logger.error(f"get nft order failed {kwargs} {err}")
-        return []
-
-def get_orders(db: Session, user_id: str) -> List[models.Order]:
-    try:
-        logger.info("get order by user id %s", user_id)
+        logger.info("get order by condition %s", kwargs)
         return db.scalars(
             select(models.Order)
             .options(joinedload(models.Order.product, innerjoin=True))
             .options(joinedload(models.Order.shipping_address, innerjoin=True))
             .options(joinedload(models.Order.ton_payment, innerjoin=False)) # might be no ton payment
             .options(joinedload(models.Order.shipping_track, innerjoin=False)) # might be no shipping
-            .where(models.Order.user_id == user_id)
+            .filter_by(**kwargs)
         ).unique().all()
     except Exception as err:
         logger.error("get orders failed %s %s", user_id, err)
         return []
+
+def get_order(db: Session, **kwargs) -> Optional[models.Order]:
+    result = get_orders(db, **kwargs)
+    if len(result) > 0:
+        return result[0]
+    return None
+
 
 def update_shipping_address(
     db: Session,
@@ -312,11 +225,9 @@ def update_shipping_address(
         addr_db.postal_code = shipping_addr.postal_code
         addr_db.pcc = shipping_addr.pcc
         db.commit()
-        return "success"
     except Exception as err:
         logger.error("update shipping address %s failed %s",
                      shipping_addr.id, err)
-        return None
 
 
 def get_records(db: Session, **kwargs) -> List[models.RewardRecord]:
@@ -330,21 +241,6 @@ def get_records(db: Session, **kwargs) -> List[models.RewardRecord]:
         logger.error("get records failed %s %s", kwargs, err)
         return []
 
-def get_latest_daily_reward(db: Session, wallet_id: str) -> Optional[int]:
-    try:
-        logger.info("get latest daily reward %s", wallet_id)
-        record = db.scalars(
-            select(models.RewardRecord)
-            .filter_by(wallet_id=wallet_id)
-            .filter_by(event=schemas.Event.DAILY_REWARD.value)
-            .order_by(models.RewardRecord.created_at.desc())
-        ).first()
-        if record:
-            return record.upoints
-        return 0
-    except Exception as err:
-        logger.error("get records failed %s %s", wallet_id, err)
-        return 0
 
 def get_top500_wallet(db: Session, n: int = 500) -> List[schemas.WalletBrief]:
     try:
@@ -357,13 +253,14 @@ def get_top500_wallet(db: Session, n: int = 500) -> List[schemas.WalletBrief]:
             .where(wallet_1.twitter.isnot(None))
             .order_by(asc(models.Ranking.ranking))
             .limit(n)).all()
-        return [schemas.WalletBrief(twitter=shadow(r[1]), upoints=r[0]) for r in results]
+        return [schemas.WalletBrief(twitter=shadow_name(r[1]), upoints=r[0]) for r in results]
     except Exception as err:
         logger.error("get top500 wallets failed %s", err)
         return []
 
 
-def shadow(astr: str) -> str:
+def shadow_name(astr: str) -> str:
+    # shadow twitter name, e.g. hello to h***o
     if len(astr) <= 2:
         return astr
     return astr[0] + '*' * (len(astr) - 2) + astr[-1]
@@ -381,24 +278,6 @@ def get_ranking(db: Session, wallet_id: str) -> int:
         logger.error("get ranking failed %s %s", wallet_id, err)
         return -1
 
-
-def get_no_upgrade_count(db: Session) -> int:
-    try:
-        logger.info("get no upgrade user count")
-        no_upgrade_orders = db.scalars(
-            select(models.Order.id)
-            .filter_by(status="confirmed")
-            # TODO: item is old phone
-            .filter_by(upgrade_status=None)
-        ).all()
-        refund_orders = db.scalars(
-            select(models.StripePayment.order_id)
-            .filter_by(refund=True)
-        ).all()
-        return len(set(no_upgrade_orders) - set(refund_orders))
-    except Exception as err:
-        logger.error("get no upgrade count failed %s", err)
-        return 0
     
 def get_shipping_track(db: Session, st_id: str) -> models.ShippingTrack:
     try:
@@ -407,11 +286,11 @@ def get_shipping_track(db: Session, st_id: str) -> models.ShippingTrack:
         logger.error("get shipping track failed %s, %s", st_id, err)
         return None
     
-def get_shipping_address(db: Session, st_id: str) -> models.ShippingAddress:
+def get_shipping_address(db: Session, s_id: str) -> models.ShippingAddress:
     try:
-        return db.get(models.ShippingAddress, st_id)
+        return db.get(models.ShippingAddress, s_id)
     except Exception as err:
-        logger.error("get shipping addr failed %s, %s", st_id, err)
+        logger.error("get shipping addr failed %s, %s", s_id, err)
         return None
 
 def get_tiered_rewards(db: Session, **kwargs) -> List[models.TieredReward]:
@@ -422,7 +301,7 @@ def get_tiered_rewards(db: Session, **kwargs) -> List[models.TieredReward]:
     except Exception as err:
         logger.error("get tiered reward failed %s %s", kwargs, err)
         return []
-    
+
 def get_referral_parent(db: Session, address_b64: str) -> Optional[models.Referral]:
     try:
         return db.scalars(
@@ -444,16 +323,17 @@ def create_referral_relation(db: Session, child: str, parent: str):
 
 def create_promote_referral_relation(db: Session, referee: str, referrer: str):
     try:
-        db.add(models.PromoteReferral(referee=referee, referrer=referrer))
+        db.add(models.PromoteReferralRelation(referee=referee, referrer=referrer))
         db.commit()
     except Exception as err:
         logger.error("create tiered reward failed %s %s %s", referee, referrer, err)
         db.rollback()
 
-def get_promote_referral_relation(db: Session, **kwargs) -> Optional[models.PromoteReferral]:
+
+def get_promote_referral_relation(db: Session, **kwargs) -> Optional[models.PromoteReferralRelation]:
     try:
         results = db.scalars(
-                select(models.PromoteReferral)
+                select(models.PromoteReferralRelation)
                 .filter_by(**kwargs)).unique().all()
         if len(results) > 0:
             return results[0]

@@ -43,6 +43,7 @@ WalletAuthDep = Annotated[schemas.Wallet, Depends(get_wallet)]
 
 class Currency(Enum):
     USDT = "USDT"
+    USDC = "USDC"
     TON = "TON"
     USD = "USD"
 

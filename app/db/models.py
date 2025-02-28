@@ -35,7 +35,7 @@ class BaseTable(Base):
         Returns a string representation of the model, including all fields.
         """
         return f"{self.__class__.__name__}({', '.join(f'{key}={value}' for key, value in self.__dict__.items() if not key.startswith('_'))})"
-    
+
 
 class Product(BaseTable):
     __tablename__ = 'products'
@@ -44,15 +44,14 @@ class Product(BaseTable):
     name: Mapped[str] = mapped_column(
         String(255), nullable=False, index=True)
     description: Mapped[str] = mapped_column(
-        String(255), nullable=False, index=True)
+        String(512), nullable=False, index=True)
     price = mapped_column(DECIMAL(20, 2)) # cent 159.99 15999 as cent
-    description: Mapped[str] = mapped_column(String(512))
-    sm_icon_url: Mapped[str] = mapped_column(String(255))
-    md_icon_url: Mapped[str] = mapped_column(String(255))
-    lg_icon_url: Mapped[str] = mapped_column(String(255))
-    image_url: Mapped[str] = mapped_column(String(512))
-    reward_points: Mapped[str] = mapped_column(Integer, nullable=False)
-    reward_referee_points: Mapped[str] = mapped_column(Integer, nullable=False)
+    sm_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
+    md_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
+    lg_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
+    image_url: Mapped[str] = mapped_column(String(255), nullable=True)
+    reward_points: Mapped[int] = mapped_column(Integer, nullable=False)
+    reward_referee_points: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class TieredReward(BaseTable):
@@ -75,9 +74,9 @@ class RewardRecord(BaseTable):
         String(255), ForeignKey("wallets.id"))
     event: Mapped[str] = mapped_column(String(255))
     item: Mapped[str] = mapped_column(String(255))
-    created_at: Mapped[datetime.datetime] = mapped_column(DateTime)
     points: Mapped[int] = mapped_column(Integer, nullable=False)
     usd: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime)
     wallet: Mapped["Wallet"] = relationship(back_populates="records")
 
 
@@ -86,7 +85,14 @@ class Wallet(BaseTable):
 
     id: Mapped[str] = mapped_column(String(255), primary_key=True)
     address: Mapped[str] = mapped_column(String(255), unique=True, index=True)
-    address_hex: Mapped[str] = mapped_column(String(255), index=True, nullable=True)
+    address_hex: Mapped[str] = mapped_column(
+        String(255), index=True, nullable=True)
+    ton_address: Mapped[str] = mapped_column(
+        String(255), unique=True, index=True, nullable=True)
+    ton_address_hex: Mapped[str] = mapped_column(
+        String(255), index=True, nullable=True)
+    email:  Mapped[str] = mapped_column(
+        String(255), index=True, nullable=True)
     twitter:  Mapped[str] = mapped_column(
         String(255), index=True, nullable=True)
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime)
@@ -160,8 +166,8 @@ class Balance(BaseTable):
     referrals = mapped_column(Integer, nullable=False)
     indirect_referrals = mapped_column(Integer, nullable=False)
     points = mapped_column(Integer, index=True, nullable=False)
-    total_usd = mapped_column(DECIMAL(20, 9), nullable=False)
     usd = mapped_column(DECIMAL(20, 9), nullable=False)
+    total_usd = mapped_column(DECIMAL(20, 9), nullable=False)
     updated_at = mapped_column(DateTime, nullable=True)
     wallet: Mapped["Wallet"] = relationship(back_populates="balance")
 
@@ -177,19 +183,9 @@ class Balance(BaseTable):
         else:
             return 0
 
-class User(BaseTable):
-    __tablename__ = 'users'
-
-    id: Mapped[str] = mapped_column(String(255), primary_key=True)
-    email: Mapped[str] = mapped_column(
-        String(255), index=True, nullable=False)
-    created_at: Mapped[datetime.datetime] = mapped_column(DateTime)
-    last_login_at: Mapped[datetime.datetime] = mapped_column(
-        DateTime, nullable=True)
-
-
-class ItemToken(BaseTable):
-    __tablename__ = 'item_tokens'
+# NFT token comes with the order as a reward on-chain
+class OrderToken(BaseTable):
+    __tablename__ = 'order_tokens'
 
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True)
@@ -201,8 +197,20 @@ class ItemToken(BaseTable):
     order_id: Mapped[str] = mapped_column( 
         String(255), ForeignKey('orders.id'),nullable=True)
     order: Mapped["Order"] = relationship(
-        back_populates="item_token"
+        back_populates="order_token"
     )
+
+
+class OrderItem(BaseTable):
+    order_item_id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey('orders.id'), nullable=False)
+    product_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey('products.id'), nullable=False)
+    price: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
+    qty: Mapped[int] = mapped_column(Integer, nullable=False)
+    product: Mapped["Product"] = relationship()
 
 
 class Order(BaseTable):
@@ -210,33 +218,32 @@ class Order(BaseTable):
 
     id: Mapped[str] = mapped_column(
         String(255), primary_key=True, nullable=False)
-    user_id: Mapped[str] = mapped_column(
+    wallet_id: Mapped[str] = mapped_column(
         String(255), ForeignKey('users.id'), nullable=False)
-    qty: Mapped[int] = mapped_column(Integer, nullable=False)
-    address_b64: Mapped[str] = mapped_column(
-        String(255), nullable=True)
-    charge_price: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
-    charge_currency: Mapped[str] = mapped_column(String(255), default='JUSDT')
-    referral: Mapped[str] = mapped_column(
-        String(64), index=True, nullable=True)
-    item: Mapped[str] = mapped_column(
-        String(64), ForeignKey("products.id")) 
+    order_type: Mapped[str] = mapped_column( # normal, nft, referred
+        String(255), nullable=False) 
+    price: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
+    currency: Mapped[str] = mapped_column(String(255), default='USD')
+    shipping_fee: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
+    referral_code: Mapped[str] = mapped_column(
+        String(64), index=True, nullable=True) 
+    nft_id: Mapped[str] = mapped_column(
+        String(255), index=True, nullable=True)
     status: Mapped[str] = mapped_column(String(30), nullable=True)
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime, default=None, nullable=True)
     updated_at: Mapped[datetime.datetime] = mapped_column(
         DateTime, default=None, nullable=True)
     addr_locked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=True)
-    product: Mapped["Product"] = relationship()
-    item_token: Mapped["ItemToken"] = relationship(
-        back_populates="order")
+    order_token: Mapped["OrderToken"] = relationship()
+    order_items: Mapped[List["OrderItem"]] = relationship()
     shipping_address: Mapped["ShippingAddress"] = relationship(
         back_populates="order")
-    ton_payment: Mapped["TonPayment"] = relationship(
+    payment: Mapped["Payment"] = relationship(
         back_populates="order")
     shipping_track: Mapped[List["ShippingTrack"]] = relationship(
         back_populates="order")
-    # requested, approved, shipped, NULL
+
 
 class ShippingAddress(BaseTable):
     __tablename__ = 'shipping_addresses'
@@ -254,6 +261,7 @@ class ShippingAddress(BaseTable):
     pcc: Mapped[str] = mapped_column(String(100), nullable=True)
     order: Mapped["Order"] = relationship(back_populates="shipping_address")
 
+
 # create shipping track for confirmed orders only
 class ShippingTrack(BaseTable):
     __tablename__ = 'shipping_tracks'
@@ -267,8 +275,9 @@ class ShippingTrack(BaseTable):
     comments: Mapped[str] = mapped_column(String(200), nullable=True)
     order: Mapped["Order"] = relationship(back_populates="shipping_track")
 
-class TonPayment(BaseTable):
-    __tablename__ = 'ton_payments'
+
+class Payment(BaseTable):
+    __tablename__ = 'payments'
 
     id: Mapped[str] = mapped_column(
         String(255), primary_key=True, nullable=False)  # trx_hash
@@ -281,23 +290,30 @@ class TonPayment(BaseTable):
     value: Mapped[int] = mapped_column(BigInteger, nullable=True)
     amount = mapped_column(DECIMAL(20, 9))
     currency = mapped_column(String(30), nullable=True)
-    lt = mapped_column(BigInteger, index=True, nullable=False)
-    utime = mapped_column(Integer, nullable=False)
     created_at = mapped_column(DateTime, index=True)
-    orig_status = mapped_column(String(255))
-    end_status = mapped_column(String(255))
+    transferred_at = mapped_column(DateTime, index=True)
     success = mapped_column(Boolean)
-    aborted = mapped_column(Boolean)
-    destroyed = mapped_column(Boolean)
-    bounce = mapped_column(Boolean)
-    bounced = mapped_column(Boolean)
-    matched = mapped_column(Boolean)
+    status = mapped_column(String(30), nullable=True)
     order: Mapped["Order"] = relationship(
-        back_populates="ton_payment"
-    )
+        back_populates="payment")
 
-class TonPayback(BaseTable):
-    __tablename__ = 'ton_paybacks'
+
+class CommunityNft(BaseTable):
+    # user uses community nfts to get a discount
+    __tablename__ = 'community_nfts'
+
+    id: Mapped[str] = mapped_column(
+        Integer, primary_key=True, autoincrement=True)
+    nft_address: Mapped[str] = mapped_column(
+        String(255), index=True, nullable=False)
+    nft_collection: Mapped[str] = mapped_column(
+        String(255), index=True, nullable=False)
+    chain: Mapped[str] = mapped_column(String(50))
+    community: Mapped[str] = mapped_column(String(50))
+
+
+class Payback(BaseTable):
+    __tablename__ = 'paybacks'
 
     id: Mapped[str] = mapped_column(
         String(255), primary_key=True, nullable=False)  # trx_hash
@@ -314,14 +330,29 @@ class TonPayback(BaseTable):
     status = mapped_column(String(30), nullable=True)
 
 
+
 class Referral(BaseTable):
     
     __tablename__ = "referrals"
 
     owner: Mapped[str] = mapped_column(
-        String(255), ForeignKey("wallets.id"), primary_key=True, nullable=True) 
+        String(255), ForeignKey("wallets.id"), 
+        primary_key=True, nullable=True) 
     referral_code: Mapped[str] = mapped_column(
         String(255), index=True, nullable=False)
+
+
+class ReferralRelationship(BaseTable):
+    __tablename__ = 'referral_relationships'
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=True)
+    referee: Mapped[str] = mapped_column(
+        String(255), ForeignKey("wallets.id"), nullable=False)
+    referrer: Mapped[str] = mapped_column(
+        String(255), ForeignKey("wallets.id"), nullable=False)
+    referee_wallet: Mapped["Wallet"] = relationship()
+    referrer_wallet: Mapped["Wallet"] = relationship()
 
 
 class Snapshot(BaseTable):
@@ -341,102 +372,32 @@ class Ranking(BaseTable):
     __tablename__ = 'rankings'
 
     wallet_id: Mapped[str] = mapped_column(
-        String(255), primary_key=True, nullable=False
-    )
+        String(255), primary_key=True, nullable=False)
     points: Mapped[int] = mapped_column(
         Integer, nullable=False)
     ranking: Mapped[int] = mapped_column(
         Integer, nullable=False)
 
 
-class NftItem(BaseTable):
-    __tablename__ = 'nft_items'
+
+class PromoteReferral(BaseTable):    
+    __tablename__ = "promote_referrals"
+
+    owner: Mapped[str] = mapped_column(
+        String(255), ForeignKey("wallets.id"), 
+        primary_key=True, nullable=True) 
+    referral_code: Mapped[str] = mapped_column(
+        String(255), index=True, nullable=False)
+
+
+class PromoteReferralRelation(BaseTable):
+    __tablename__ = 'promote_referral_relationships'
 
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(255), nullable=False) # echofund, sbt_founder, sbt_friend
-    seq: Mapped[int] = mapped_column(Integer, nullable=False) # 0 -5000
-    web3_name: Mapped[str] = mapped_column(String(255), nullable=True) # 
-    owner: Mapped[str] = mapped_column(String(255), nullable=True) # 0xUQAadlasfa
-    order_id: Mapped[str] = mapped_column( 
-        String(255), ForeignKey('nft_orders.id'),nullable=True)
-    order: Mapped["NftOrder"] = relationship(
-        back_populates="nft_item"
-    )
-
-
-class NftOrder(BaseTable):
-    __tablename__ = 'nft_orders'
-
-    id: Mapped[str] = mapped_column(
-        String(255), primary_key=True, nullable=False)
-    qty: Mapped[int] = mapped_column(Integer, nullable=False)
-    wallet_id: Mapped[str] = mapped_column(
-        String(255), nullable=True)
-    wallet_address: Mapped[str] = mapped_column(
-        String(255), nullable=True)
-    amount: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
-    currency: Mapped[str] = mapped_column(String(255), default='JUSDT')
-    item: Mapped[str] = mapped_column(String(64), nullable=True) # founder or friend
-    status: Mapped[str] = mapped_column(String(30), nullable=True)
-    created_at: Mapped[datetime.datetime] = mapped_column(
-        DateTime, default=None, nullable=True)
-    updated_at: Mapped[datetime.datetime] = mapped_column(
-        DateTime, default=None, nullable=True)
-    ton_payment: Mapped["NftTonPayment"] = relationship(
-        back_populates="order")
-    nft_item: Mapped["NftItem"] = relationship(
-        back_populates="order")
-
-class NftTonPayment(BaseTable):
-    __tablename__ = 'nft_ton_payments'
-
-    id: Mapped[str] = mapped_column(
-        String(255), primary_key=True, nullable=False)  # trx_hash
-    order_id: Mapped[str] = mapped_column(
-        String(255), ForeignKey('nft_orders.id'), nullable=False)
-    from_address: Mapped[str] = mapped_column(
-        String(255), index=True, nullable=True)
-    to_address: Mapped[str] = mapped_column(
-        String(255), nullable=True)
-    value: Mapped[int] = mapped_column(BigInteger, nullable=True)
-    amount = mapped_column(DECIMAL(20, 9))
-    currency = mapped_column(String(30), nullable=True)
-    lt = mapped_column(BigInteger, index=True, nullable=False)
-    utime = mapped_column(Integer, nullable=False)
-    created_at = mapped_column(DateTime, index=True)
-    orig_status = mapped_column(String(255))
-    end_status = mapped_column(String(255))
-    success = mapped_column(Boolean)
-    aborted = mapped_column(Boolean)
-    destroyed = mapped_column(Boolean)
-    bounce = mapped_column(Boolean)
-    bounced = mapped_column(Boolean)
-    matched = mapped_column(Boolean)
-    order: Mapped["NftOrder"] = relationship(
-        back_populates="ton_payment"
-    )
-
-class ReferralRelationship(BaseTable):
-    __tablename__ = 'referral_relationships'
-
-    id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=True)
-    child: Mapped[str] = mapped_column(
-        String(255), index=True, nullable=False
-    )
-    parent: Mapped[str] = mapped_column(
-        String(255), index=True, nullable=False
-    )
-
-class PromoteReferral(BaseTable):
-    __tablename__ = 'promote_referrals'
-
-    id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=True)
-    referrer: Mapped[str] = mapped_column(
-        String(255), index=True, nullable=False
-    )
     referee: Mapped[str] = mapped_column(
-        String(255), index=True, nullable=False
-    )
+        String(255), ForeignKey("wallets.id"), nullable=False)
+    referrer: Mapped[str] = mapped_column(
+        String(255), ForeignKey("wallets.id"), nullable=False)
+    referee_wallet: Mapped["Wallet"] = relationship()
+    referrer_wallet: Mapped["Wallet"] = relationship()
