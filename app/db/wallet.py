@@ -85,8 +85,13 @@ class Wallet:
             .filter_by(wallet_id=wallet_id)
         ).unique().all()
 
-    def save_community_nft(self, wallet_id: str, nft: models.CommunityNft):
-        nft.wallet_id = wallet_id
+    def save_community_nft(self, nft: models.CommunityNft):
+        nft_record = self.db.scalars(
+            select(models.CommunityNft)
+            .filter_by(wallet_id=nft.wallet_id, nft_address=nft.nft_address)
+        ).first()
+        if nft_record:
+            return
         self.db.add(nft)
         self.db.commit()
 

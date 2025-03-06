@@ -11,7 +11,6 @@ import app.schemas as schemas
 logger = logging.getLogger()
 
 
-
 class Wallet:
 
     def __init__(self, repo: WalletRepo = Depends(get_wallet_repo)):
@@ -37,7 +36,9 @@ class Wallet:
         return [schemas.CommunityNft.model_validate(nft) for nft in nfts]
 
     def save_community_nft(self, wallet_id: str, nft: schemas.CommunityNft):
-        self.repo.save_community_nft(nft)
+        nft.wallet_id = wallet_id
+        nft_db = models.CommunityNft[**nft.dict()]
+        self.repo.save_community_nft(nft_db)
  
 def get_wallet_service(repo: WalletRepo = Depends(get_wallet_repo)):
     return Wallet(repo)
