@@ -2,15 +2,14 @@ import logging
 from typing import List, Optional
 import decimal 
 
+from typing_extensions import Annotated
 from sqlalchemy.orm import Session
+from fastapi import Depends
 
 import app.models as models
 import app.schemas as schemas 
 from app.db.base import get_db
 
-
-def get_product_repo(db: Session = Depends(get_db)):
-    return Product(db)
 
 class Product:
 
@@ -33,4 +32,9 @@ class Product:
         self.db.refresh(db_product)
         return db_product
 
-    
+ 
+def get_product_repo(db: Session = Depends(get_db)):
+    return Product(db)
+
+
+ProductRepoDep = Annotated[Product, Depends(get_product_repo)]   

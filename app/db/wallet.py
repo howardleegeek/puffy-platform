@@ -3,6 +3,7 @@ from typing import List, Optional
 
 from typing_extensions import Annotated
 from sqlalchemy.orm import Session
+from fastapi import Depends 
 
 import app.models as models
 import app.schemas as schemas 
@@ -12,12 +13,6 @@ from app.db.err import *
 
 logger = logging.getLogger()
 
-
-def get_wallet_repo(db: Session = Depends(get_db)):
-    return Wallet(db)
-
-
-WalletRepoDep = Annotated[Wallet, Depends(get_wallet_repo)]
 
 
 class Wallet:
@@ -94,3 +89,13 @@ class Wallet:
         nft.wallet_id = wallet_id
         self.db.add(nft)
         self.db.commit()
+
+
+
+def get_wallet_repo(db: Session = Depends(get_db)):
+    return Wallet(db)
+
+
+WalletRepoDep = Annotated[Wallet, Depends(get_wallet_repo)]
+
+

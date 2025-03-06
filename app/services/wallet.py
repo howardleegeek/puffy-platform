@@ -1,5 +1,5 @@
 import logging 
-from typing import Optional
+from typing import Optional, List
 
 from typing_extensions import Annotated
 from fastapi import Depends
@@ -10,12 +10,6 @@ import app.schemas as schemas
 
 logger = logging.getLogger()
 
-
-def get_wallet_service(repo: WalletRepo = Depends(get_wallet_repo)):
-    return Wallet(repo)
-
-
-WalletServiceDep = Annotated[Wallet, Depends(get_wallet_service)]
 
 
 class Wallet:
@@ -44,4 +38,11 @@ class Wallet:
 
     def save_community_nft(self, wallet_id: str, nft: schemas.CommunityNft):
         self.repo.save_community_nft(nft)
-        
+ 
+def get_wallet_service(repo: WalletRepo = Depends(get_wallet_repo)):
+    return Wallet(repo)
+
+
+WalletServiceDep = Annotated[Wallet, Depends(get_wallet_service)]
+
+       

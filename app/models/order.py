@@ -29,6 +29,7 @@ class OrderToken(BaseTable):
 
 
 class OrderItem(BaseTable):
+    __tablename__ = 'order_items'
     order_item_id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True)
     order_id: Mapped[str] = mapped_column(

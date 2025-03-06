@@ -1,34 +1,23 @@
 import logging 
 import decimal
-
+from typing import List, Optional
 from typing_extensions import Annotated
 from fastapi import Depends
 
-from app.db.order import Order as OrderRepo, get_order_repo
+from app.db import *
 import app.schemas as schemas 
 import app.models as models
 
 logger = logging.getLogger()
 
 
-def get_order_service(
-    o_repo: OrderRepoDep, 
-    p_repo: ProductRepoDep, 
-    cache_db: CacheDbDep
-):
-    return OrderService(o_repo, p_repo, cache_db)
-
-
-OrderServiceDep = Annotated[
-    OrderService, Depends(get_order_service)]
-
 
 class OrderService:
 
     def __init__(self, 
-        repo: OrderRepo, 
-        price_db: PriceRepo, 
-        cache_db: CacheDb
+        repo: OrderRepoDep, 
+        price_db: ProductRepoDep, 
+        cache_db: CacheDbDep
     ):
         self.repository = repo
         self.price_db = price_db
@@ -90,4 +79,15 @@ class OrderService:
             address = address_db
             )
 
-    
+def get_order_service(
+    o_repo: OrderRepoDep, 
+    p_repo: ProductRepoDep, 
+    cache_db: CacheDbDep
+):
+    return OrderService(o_repo, p_repo, cache_db)
+
+
+OrderServiceDep = Annotated[
+    OrderService, Depends(get_order_service)]
+
+   

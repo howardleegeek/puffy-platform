@@ -10,6 +10,23 @@ import hashlib
 from decimal import Decimal
 
 
+class Event(Enum):
+
+    REFEREE = "referee"
+    REFERRAL = "referral"
+    INDIRECT_REFERRAL = "indirect_referral"
+    PURCHASE = "purchase"
+    PROMOTE_REFERRAL = "promote_referral"
+    PROMOTE_REFEREE = "promote_referee"
+    TWITTER_AUTH = "twitter_auth"
+    TWITTER_FOLLOW_PUFFY = "twitter_follow_puffy"
+    TWITTER_FOLLOW_SOON = "twitter_follow_soon"
+    TWITTER_RETWEET = "twitter_retweet"
+    TG_AUTH = "tg_auth"
+    TG_JOIN_GROUP = "tg_join_group"
+    DISCORD_JOIN_PUFFY = "discord_join_puffy"
+    DISCORD_JOIN_SOON = "discord_join_soon"
+
 
 class RewardRecord(BaseTable):
     __tablename__ = 'reward_records'
@@ -145,3 +162,25 @@ class CommunityNft(BaseTable):
         ForeignKey("wallets.id"))
 
 
+class Referral(BaseTable):
+
+    __tablename__ = "referrals"
+
+    wallet_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey("wallets.id"),
+        primary_key=True, nullable=True)
+    referral_code: Mapped[str] = mapped_column(
+        String(255), index=True, nullable=False)
+
+
+class ReferralRelationship(BaseTable):
+    __tablename__ = 'referral_relationships'
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=True)
+    referee: Mapped[str] = mapped_column(
+        String(255), ForeignKey("wallets.id"), nullable=False)
+    referrer: Mapped[str] = mapped_column(
+        String(255), ForeignKey("wallets.id"), nullable=False)
+    referee_wallet: Mapped["Wallet"] = relationship()
+    referrer_wallet: Mapped["Wallet"] = relationship()

@@ -3,6 +3,7 @@ from enum import Enum
 from pydantic import Field
 from typing import List, Optional
 import decimal
+from datetime import datetime
 
 
 class OrderStatus(Enum):
@@ -50,32 +51,6 @@ class OrderItem(BaseModel):
     class Config:
         from_attributes = True
 
-
-
-class Order(BaseModel):
-    id: Optional[str] = Field(max_length=255, default=None)
-    wallet_id: Optional[str] = Field(max_length=255, default=None)
-    order_type: str 
-    price: Optional[decimal.Decimal] = 0
-    currency: Optional[str] = 'USD'
-    shipping_fee: Optional[decimal.Decimal] = 0
-    referral_code: Optional[str] = None
-    nft_id: Optional[str] = None
-    status: Optional[str] = Field(max_length=32, default=None)
-    created_at: Optional[datetime] = None
-    updated_at: Optional[datetime] = None
-    addr_locked: Optional[bool] = False
-    order_token: Optional[OrderToken]
-    items: Optional[List[OrderItem]]
-    payment: Optional[Payment] = None
-    shipping_address: Optional[ShippingAddress] = None
-    shipping_track: Optional[List[ShippingTrack]] = []
-
-
-    class Config:
-        from_attributes = True
-
-
 class ShippingAddress(BaseModel):
     id: str = Field(max_length=255, default=None)
     name: Optional[str] = Field(max_length=50, default=None)
@@ -122,6 +97,42 @@ class Payment(BaseModel):
         from_attributes = True
 
 
+
+class Order(BaseModel):
+    id: Optional[str] = Field(max_length=255, default=None)
+    wallet_id: Optional[str] = Field(max_length=255, default=None)
+    order_type: str 
+    price: Optional[decimal.Decimal] = 0
+    currency: Optional[str] = 'USD'
+    shipping_fee: Optional[decimal.Decimal] = 0
+    referral_code: Optional[str] = None
+    nft_id: Optional[str] = None
+    status: Optional[str] = Field(max_length=32, default=None)
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    addr_locked: Optional[bool] = False
+    order_token: Optional[OrderToken]
+    items: Optional[List[OrderItem]]
+    payment: Optional[Payment] = None
+    shipping_address: Optional[ShippingAddress] = None
+    shipping_track: Optional[List[ShippingTrack]] = []
+
+
+    class Config:
+        from_attributes = True
+
+
+class TieredReward(BaseModel):
+    item: str
+    user_level: int
+    hierarchy_level: int
+    usd: Optional[decimal.Decimal] = 0
+    upoints: int
+
+    class Config:
+        from_attributes = True
+
+
 class Referral(BaseModel):
 
     referral_code: str = Field(max_length=255, default=None)
@@ -136,13 +147,4 @@ class PromoteInfo(BaseModel):
     referrer: Optional[str] = None
 
 
-class TieredReward(BaseModel):
-    item: str
-    user_level: int
-    hierarchy_level: int
-    usd: Optional[decimal.Decimal] = 0
-    upoints: int
-
-    class Config:
-        from_attributes = True
 

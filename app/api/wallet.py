@@ -198,7 +198,7 @@ def get_community_nfts(
     wallet: WalletAuthDep,
     wallet_service: WalletServiceDep,
     refresh: Optional[str] = None
-) -> List[schemas.Nft]:
+) -> List[schemas.CommunityNft]:
     # when refresh, crawls nft from wallet and save to db
     if refresh:
         nfts = sol_service.crawl_nft(wallet_id=wallet.address)
@@ -215,7 +215,7 @@ def get_community_ton_nfts(
     wallet: WalletAuthDep,
     wallet_service: WalletServiceDep,
     refresh: Optional[str] = None
-) -> List[schemas.Nft]:
+) -> List[schemas.CommunityNft]:
     # when refresh, crawls nft from wallet and save to db
     if refresh:
         nfts = ton_service.crawl_nft(wallet_id=wallet.ton_address)
@@ -259,7 +259,7 @@ def update_order_shipping_address(
     )
     return SuccessResp()
 
-
+"""
 @router.get("/promote/referral")
 def get_promote_referral(
     wallet: WalletAuthDep,
@@ -489,3 +489,5 @@ def tg_oauth(
     except Exception as err:
         logger.error("update twitter for wallet %s failed", wallet_db.id)
         raise ServerError.DB_ERROR.http()
+
+"""

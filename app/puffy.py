@@ -1,4 +1,6 @@
 from app.api.wallet import router as wallet_router
+from app.config import get_settings
+from app.db.base import Base, engine
 from fastapi import FastAPI, Depends, Request, HTTPException
 import logging
 import logging.handlers
@@ -19,7 +21,7 @@ def start_app():
         app.add_middleware(
             CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"]
         )
-    models.Base.metadata.create_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
     return app
 
 

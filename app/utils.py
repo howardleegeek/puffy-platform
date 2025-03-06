@@ -5,7 +5,6 @@ from pydantic import BaseModel
 from app.plib import *
 from app.ext_service import *
 from typing_extensions import Annotated
-from app.db import crud, models, schemas, engine, SessionLocal
 from sqlalchemy.orm import Session
 
 from typing import Union, Optional, List
@@ -36,11 +35,8 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 TgServiceDep = Annotated[TgService, Depends(get_tg_service)]
 SolDep = Annotated[SolWrapper, Depends(get_sol)]
 TonDep = Annotated[TonWrapper, Depends(get_ton)]
-DbDep = Annotated[Session, Depends(get_db)]
 
 settings = get_settings()
-sessions = SessionDb(
-    settings.redis_host, settings.redis_port, settings.redis_db)
 
 
 class SuccessResp(BaseModel):

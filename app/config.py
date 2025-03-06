@@ -4,6 +4,7 @@ import datetime
 
 from typing_extensions import Annotated
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from fastapi import Depends
 
 
 class Settings(BaseSettings):
@@ -19,11 +20,19 @@ class Settings(BaseSettings):
     # # jwt secret
     secret: str
     id_exp: int
+    ton_api_key: str
+    ton_api_url: str
+    sender_account: str
+    sender_key: str
     twitter_id: str
     twitter_secret: str
     twitter_redirect_url: str
     twitter_api_token: str
     sol_key: str
+    mixpay_id: str
+    mixpay_settle_asset: str
+    mint_url: str
+    mint_key: str
 
     model_config = SettingsConfigDict(env_file=".env")
 

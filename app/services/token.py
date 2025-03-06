@@ -1,6 +1,7 @@
 from typing_extensions import Annotated
 import logging 
 import time
+from typing import List, Optional
 
 import jwt
 from fastapi import Depends
@@ -10,12 +11,6 @@ from app.schemas.wallet import Wallet as WalletSchema
 
 logger = logging.getLogger()
 
-
-def get_token_service(settings: SettingsDep) -> Token:
-    return Token(settings.secret, settings.id_exp)
-
-
-TokenServiceDep = Annotated[Token, Depends(get_token_service)]
 
 
 class Token:
@@ -54,3 +49,11 @@ class Token:
         except Exception as err:
             logger.error("parse token error %s %s", token, err)
             return None
+
+def get_token_service(settings: SettingsDep) -> Token:
+    return Token(settings.secret, settings.id_exp)
+
+
+TokenServiceDep = Annotated[Token, Depends(get_token_service)]
+
+

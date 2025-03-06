@@ -3,26 +3,21 @@ from typing import List, Optional
 from typing_extensions import Annotated
 
 from sqlalchemy.orm import Session
+from fastapi import Depends
 
 import app.models as models
 import app.schemas as schemas 
-from app.utils import DbDep
 from app.db.err import *
+from app.db.base import get_db
 
 
 logger = logging.getLogger()
 
 
-def get_order_repo(db: DbDep):
-    return Order(db)
-
-
-OrderRepoDep = Annotated[Order, Depends(get_order_repo)]
-
 
 class Order:
 
-    def __init__(self, db: Session = Depends(get_db)):
+    def __init__(self, db: Session):
         self.db = db
 
     def get_orders(self, **kwargs) -> List[models.Order]:
@@ -69,6 +64,12 @@ class Order:
             raise RecordNotFoundError(f"order {order_id} not found")
         order.shipping_address = address
         self.db.commit()
-        
+
+
+def get_order_repo(db: Session = Depends(get_db)):
+    return Order(db)
+
+
+OrderRepoDep = Annotated[Order, Depends(get_order_repo)]
 
 
