@@ -7,7 +7,7 @@ from typing import Optional
 logger = logging.getLogger("up")
 
 
-def gen_token_wallet(wallet: models.Wallet, secret: str, exp: int = 86400) -> str:
+def gen_token_wallet(wallet: schemas.Wallet, secret: str, exp: int = 86400) -> str:
     payload = {
         "id": wallet.id,
         "address": wallet.address,

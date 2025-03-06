@@ -5,7 +5,7 @@ pid_file="./$process_name.pid"
 
 start() {
     echo "Starting $process_name..."
-    daemon_cmd="$HOME/.local/bin/uvicorn app.app:app --host 127.0.0.1 --port 8000 --workers 3"
+    daemon_cmd="$HOME/.local/bin/uvicorn app.puffy:puffy --host 127.0.0.1 --port 8000 --workers 3"
     #daemon_cmd="$HOME/.local/bin/uvicorn app.app:app --host 127.0.0.1 --port 8004 "
     $daemon_cmd & 
     echo $! > $pid_file

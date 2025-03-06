@@ -3,7 +3,7 @@ from nacl.signing import VerifyKey, SigningKey
 from nacl.exceptions import BadSignatureError
 import logging
 from pydantic import BaseModel, TypeAdapter
-
+import app.schemas as schemas 
 
 logger = logging.getLogger(__name__)
 
@@ -41,8 +41,8 @@ class SolWrapper(BaseModel):
         except Exception as err:
             logger.info("sign message failed %s %s", message, err)
             return None
-        
-             
+
+
 if __name__ == '__main__':
     verifier = SolWrapper("some_key")
     message = b"Hello, world!"

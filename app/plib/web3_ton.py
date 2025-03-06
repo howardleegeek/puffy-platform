@@ -18,32 +18,32 @@ class Proof(BaseModel):
     wallet_address_hex: str
     wallet_address_base64: str
 
-
-def verify_proof(proof: Proof,
-                 payload: str,
-                 domain: str,
-                 network: int) -> bool:
-    logger.info('verify proof %s', proof)
-    logger.info('payload %s', payload)
-    logger.info('domain %s', domain)
-    logger.info('network %s', network)
-    account = Account.from_dict({
-        'address': proof.wallet_address_hex, 'network': network,
-        'walletStateInit': proof.state_init, 'publicKey': proof.public_key})
-    tp = TonProof.from_dict({
-        'proof': {
-            'timestamp': proof.timestamp,
-            'payload': payload,
-            'signature': proof.signature,
-            'domain': {
-                'lengthBytes': len(domain),
-                'value': domain
-            }
-        }})
-    wi = WalletInfo()
-    wi.account = account
-    wi.ton_proof = tp
-    return wi.check_proof(payload)
+class TonWrapper:
+    def verify_proof(proof: Proof,
+                    payload: str,
+                    domain: str,
+                    network: int) -> bool:
+        logger.info('verify proof %s', proof)
+        logger.info('payload %s', payload)
+        logger.info('domain %s', domain)
+        logger.info('network %s', network)
+        account = Account.from_dict({
+            'address': proof.wallet_address_hex, 'network': network,
+            'walletStateInit': proof.state_init, 'publicKey': proof.public_key})
+        tp = TonProof.from_dict({
+            'proof': {
+                'timestamp': proof.timestamp,
+                'payload': payload,
+                'signature': proof.signature,
+                'domain': {
+                    'lengthBytes': len(domain),
+                    'value': domain
+                }
+            }})
+        wi = WalletInfo()
+        wi.account = account
+        wi.ton_proof = tp
+        return wi.check_proof(payload)
 
 
 def up_sign(payload: dict, key: str) -> str:

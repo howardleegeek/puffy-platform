@@ -183,26 +183,6 @@ def create_order(
         return None
     
 
-def get_orders(db: Session, **kwargs) -> List[models.Order]:
-    try:
-        logger.info("get order by condition %s", kwargs)
-        return db.scalars(
-            select(models.Order)
-            .options(joinedload(models.Order.product, innerjoin=True))
-            .options(joinedload(models.Order.shipping_address, innerjoin=True))
-            .options(joinedload(models.Order.ton_payment, innerjoin=False)) # might be no ton payment
-            .options(joinedload(models.Order.shipping_track, innerjoin=False)) # might be no shipping
-            .filter_by(**kwargs)
-        ).unique().all()
-    except Exception as err:
-        logger.error("get orders failed %s %s", user_id, err)
-        return []
-
-def get_order(db: Session, **kwargs) -> Optional[models.Order]:
-    result = get_orders(db, **kwargs)
-    if len(result) > 0:
-        return result[0]
-    return None
 
 
 def update_shipping_address(

@@ -1,0 +1,74 @@
+import logging 
+from typing import List, Optional
+from typing_extensions import Annotated
+
+from sqlalchemy.orm import Session
+
+import app.models as models
+import app.schemas as schemas 
+from app.utils import DbDep
+from app.db.err import *
+
+
+logger = logging.getLogger()
+
+
+def get_order_repo(db: DbDep):
+    return Order(db)
+
+
+OrderRepoDep = Annotated[Order, Depends(get_order_repo)]
+
+
+class Order:
+
+    def __init__(self, db: Session = Depends(get_db)):
+        self.db = db
+
+    def get_orders(self, **kwargs) -> List[models.Order]:
+        logger.info("get order by condition %s", kwargs)
+        return self.db.scalars(
+            select(models.Order)
+                .options(joinedload(models.Order.items, innerjoin=True))
+                .options(joinedload(models.Order.shipping_address, innerjoin=True))
+                .options(joinedload(models.Order.payment, innerjoin=False)) # might be no ton payment
+                .options(joinedload(models.Order.shipping_track, innerjoin=False)) # might be no shipping
+                .filter_by(**kwargs)
+            ).unique().all()
+            
+    def get_order(self, **kwargs) -> Optional[models.Order]:
+        result = self.get_orders(**kwargs)
+        if result:
+            return result[0]
+        return None
+
+    def create_order(self, order: models.Order) -> models.Order:
+        self.db.add(order)
+        self.db.commit()
+        self.db.refresh(order)
+        return order
+
+    def create_payment(self, order_id: str, payment: models.Payment) -> models.Payment:
+        payment.order_id = order_id
+        self.db.add(payment)
+        self.db.commit()
+        self.db.refresh(payment)
+        return payment
+
+    def get_community_nft(self, **kwargs) -> Optional[models.CommunityNft]:
+        
+        logger.info("get community nft by condition %s", kwargs)
+        return self.db.scalars(
+            select(models.CommunityNft)
+                .filter_by(**kwargs)
+            ).unique().one_or_none
+    
+    def update_order_shipping_address(self, order_id: str, address: models.ShippingAddress):
+        order = self.get_order(id=order_id)
+        if order is None:
+            raise RecordNotFoundError(f"order {order_id} not found")
+        order.shipping_address = address
+        self.db.commit()
+        
+
+

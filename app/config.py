@@ -1,7 +1,9 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from functools import lru_cache
 from typing import Optional
 import datetime
+
+from typing_extensions import Annotated
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -31,3 +33,6 @@ def get_settings() -> Settings:
     print("#########settings", Settings())
     s = Settings()
     return s
+
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]

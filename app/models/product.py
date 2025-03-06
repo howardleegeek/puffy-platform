@@ -1,0 +1,39 @@
+from app.models.base import BaseTable
+from sqlalchemy import Boolean, ForeignKey, Integer, BigInteger, String, DateTime, Enum
+from sqlalchemy.types import DECIMAL
+import datetime
+from sqlalchemy.orm import Mapped
+from sqlalchemy.orm import mapped_column
+from sqlalchemy.orm import relationship
+from typing import List, Optional, Tuple
+import hashlib
+from decimal import Decimal
+
+
+class Product(BaseTable):
+    __tablename__ = 'products'
+    id: Mapped[str] = mapped_column(  #ubs1, puffy1, 
+        String(255), primary_key=True)
+    name: Mapped[str] = mapped_column(
+        String(255), nullable=False, index=True)
+    description: Mapped[str] = mapped_column(
+        String(512), nullable=False, index=True)
+    price = mapped_column(DECIMAL(20, 2)) # cent 159.99 15999 as cent
+    sm_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
+    md_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
+    lg_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
+    image_url: Mapped[str] = mapped_column(String(255), nullable=True)
+    reward_points: Mapped[int] = mapped_column(Integer, nullable=False)
+    reward_referee_points: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class TieredReward(BaseTable):
+    __tablename__ = 'tiered_rewards'
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=True)
+    item: Mapped[str] = mapped_column(
+        String(255), ForeignKey("products.id"))
+    user_level: Mapped[int] = mapped_column(Integer, nullable=False)
+    hierarchy_level: Mapped[int] = mapped_column(Integer, nullable=False)
+    usd_pct: Mapped[Decimal] = mapped_column(DECIMAL(20, 2), nullable=False)
+    points: Mapped[int] = mapped_column(Integer, nullable=False)

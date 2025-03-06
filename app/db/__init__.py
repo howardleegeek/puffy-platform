@@ -1,2 +1,4 @@
-from .base import engine, Base, SessionLocal
-from .schemas import *
+from .cache import CacheDbDep
+from .order import OrderRepoDep
+from .product import ProductRepoDep
+from .wallet import WalletRepoDep
