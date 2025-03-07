@@ -84,5 +84,9 @@ class CommunityNft(BaseModel):
     nft_address: str
     nft_collection: str 
     chain: str 
-    community: str 
+    community: str
+    meta_name: str
+    meta_image: str
+    meta_content_url: str
+    meta_description: str 
     wallet_id: str

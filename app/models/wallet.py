@@ -160,6 +160,10 @@ class CommunityNft(BaseTable):
     community: Mapped[str] = mapped_column(String(50))
     wallet_id: Mapped[str] = mapped_column(
         ForeignKey("wallets.id"))
+    meta_name: Mapped[str] = mapped_column(String(255))
+    meta_image: Mapped[str] = mapped_column(String(255))
+    meta_content_url: Mapped[str] = mapped_column(String(255))
+    meta_description: Mapped[str] = mapped_column(String(255))
 
 
 class Referral(BaseTable):

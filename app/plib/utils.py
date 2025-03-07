@@ -5,6 +5,7 @@ import hashlib
 import string
 from pytoniq_core import Address
 
+
 def addr_hex_to_b64(addr: str, test_net: bool = False):
     try:
         a = Address(addr)
@@ -13,6 +14,7 @@ def addr_hex_to_b64(addr: str, test_net: bool = False):
         logger.error("format addr failed %s", err)
         return addr
     
+
 def addr_b64_to_hex(b64: str) -> str:
     try:
         a = Address(b64)
@@ -22,11 +24,11 @@ def addr_b64_to_hex(b64: str) -> str:
         return b64
 
 
-
 def gen_random_id(id_len: int=15):
     return ''.join(
         random.choices(
             string.digits + string.ascii_lowercase, k=id_len))
+
 
 # generate session id
 def gen_random_hex_str(length=20):
