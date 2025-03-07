@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     mixpay_settle_asset: str
     mint_url: str
     mint_key: str
+    sol_api_url: str
 
     model_config = SettingsConfigDict(env_file=".env")
 
