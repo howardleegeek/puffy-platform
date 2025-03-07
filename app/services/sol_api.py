@@ -23,6 +23,8 @@ class SolApi:
 
     def __init__(self, settings: Settings):
         self.url = settings.sol_api_url
+        self.wallet_address = settings.sol_taker_address
+        self.wallet_pub_key = PublicKey(self.wallet_address)
         self.client = Client(self.url)
 
     def get_nfts(self, address: str) -> Optional[schemas.CommunityNft]:
@@ -42,6 +44,17 @@ class SolApi:
                 meta_image=token_account["account"]["data"]["parsed"]["info"]["tokenAccount"]["tokenAmount"]["mint"],
                 meta_content_url=token_account["account"]["data"]["parsed"]["info"]["tokenAccount"]["tokenAmount"]["mint"],
                 meta_description=token_account["account"]["data"]["parsed"]["info"]["tokenAccount"]["tokenAmount"]["mint"]))
+        return result
+    
+    def get_transactions(self) -> List[schemas.Payment]:
+        signatures = self.client.get_signatures_for_address(self.wallet_address)["result"]
+        result = []
+        for signature in signatures:
+            tx = self.client.get_transaction(signature)["result"]
+            for instruction in tx["transaction"]["message"]["instructions"]:
+                if ("parsed" in instruction and 
+                    instruction["parsed"]["info"]["destination"] == str(self.wallet_address)):
+                    result.append(tx)
         return result
 
 def get_tonapi_service(settings: SettingsDep):
