@@ -10,9 +10,11 @@ class Product(BaseModel):
         description="Unique product ID", example="ubs1")
     name: str = Field(max_length=255, 
         description="Product name", example="Fluffy Teddy Bear")
+    community: Optional[str] = None
     description: str = Field(max_length=512, 
         description="Product description", example="A soft and cuddly teddy bear.")
     price: decimal.Decimal     
+    qty: int
     sm_icon_url: Optional[str] = None
     md_icon_url: Optional[str] = None
     lg_icon_url: Optional[str] = None

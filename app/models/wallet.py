@@ -53,8 +53,6 @@ class Wallet(BaseTable):
         String(255), unique=True, index=True, nullable=True)
     ton_address_hex: Mapped[str] = mapped_column(
         String(255), index=True, nullable=True)
-    email:  Mapped[str] = mapped_column(
-        String(255), index=True, nullable=True)
     twitter:  Mapped[str] = mapped_column(
         String(255), index=True, nullable=True)
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime)
@@ -154,16 +152,16 @@ class CommunityNft(BaseTable):
         Integer, primary_key=True, autoincrement=True)
     nft_address: Mapped[str] = mapped_column(
         String(255), index=True, nullable=False)
-    nft_collection: Mapped[str] = mapped_column(
-        String(255), index=True, nullable=False)
-    chain: Mapped[str] = mapped_column(String(50))
-    community: Mapped[str] = mapped_column(String(50))
+    community_id: Mapped[int] = mapped_column(
+        ForeignKey("communities.id"))
     wallet_id: Mapped[str] = mapped_column(
         ForeignKey("wallets.id"))
+    used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     meta_name: Mapped[str] = mapped_column(String(255))
     meta_image: Mapped[str] = mapped_column(String(255))
     meta_content_url: Mapped[str] = mapped_column(String(255))
     meta_description: Mapped[str] = mapped_column(String(255))
+    community: Mapped["Community"] = relationship()
 
 
 class Referral(BaseTable):

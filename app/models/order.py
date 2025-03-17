@@ -55,14 +55,14 @@ class Order(BaseTable):
     shipping_fee: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
     referral_code: Mapped[str] = mapped_column(
         String(64), index=True, nullable=True) 
-    nft_id: Mapped[str] = mapped_column(
-        String(255), index=True, nullable=True)
+    nft_id: Mapped[int] = mapped_column(Integer, ForeignKey('community_nfts.id') ,nullable=True)
     status: Mapped[str] = mapped_column(String(30), nullable=True)
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime, default=None, nullable=True)
     updated_at: Mapped[datetime.datetime] = mapped_column(
         DateTime, default=None, nullable=True)
     addr_locked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=True)
+    community_nft: Mapped["CommunityNft"] = relationship()
     order_token: Mapped["OrderToken"] = relationship()
     items: Mapped[List["OrderItem"]] = relationship()
     shipping_address: Mapped["ShippingAddress"] = relationship(
@@ -80,6 +80,8 @@ class ShippingAddress(BaseTable):
     id: Mapped[str] = mapped_column(
         ForeignKey("orders.id"), primary_key=True)
     name: Mapped[str] = mapped_column(String(50), nullable=True)
+    email: Mapped[str] = mapped_column(
+        String(255), index=True, nullable=True)
     phone_number: Mapped[str] = mapped_column(String(50), nullable=True)
     address_line_1: Mapped[str] = mapped_column(String(100), nullable=True)
     address_line_2: Mapped[str] = mapped_column(String(100), nullable=True)

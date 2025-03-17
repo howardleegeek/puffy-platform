@@ -59,7 +59,6 @@ class Wallet(BaseModel):
     address_hex: Optional[str] = Field(max_length=255, default=None)
     ton_address: Optional[str] = Field(max_length=255, default=None)
     ton_address_hex: Optional[str] = Field(max_length=255, default=None)
-    email: Optional[str] = Field(max_length=255, default=None)
     twitter: Optional[str] = Field(max_length=255, default=None)
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
@@ -80,13 +79,17 @@ class WalletBrief(BaseModel):
 
 
 class CommunityNft(BaseModel):
-    id: int 
+    id: Optional[int] = 0 
     nft_address: str
-    nft_collection: str 
-    chain: str 
-    community: str
+    collection_address: Optional[str] = None
+    community_name: Optional[str] = None
+    community_id: Optional[int] = 0
+    wallet_id: Optional[str] = None
+    used: bool
     meta_name: str
     meta_image: str
     meta_content_url: str
     meta_description: str 
-    wallet_id: str
+
+    class Config:
+        from_attributes = True

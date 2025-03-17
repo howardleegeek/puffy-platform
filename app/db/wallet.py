@@ -14,10 +14,10 @@ from app.db.err import *
 logger = logging.getLogger()
 
 
-
 class Wallet:
 
     def __init__(self, db: Session):
+        
         self.db = db
 
     def get_wallets(self, **kwargs) -> List[models.Wallet]:
@@ -78,10 +78,18 @@ class Wallet:
     
     def commit(self):
         self.db.commit()
+    
+    def get_community_nft(self, **kwargs) -> Optional[models.CommunityNft]:
+        return self.db.scalars(
+            select(models.CommunityNft)
+                .options(joinedload(models.CommunityNft.community, innerjoin=False))
+                .filter_by(**kwargs)
+        ).unique().one_or_none
 
     def get_community_nfts(self, wallet_id: str) -> List[models.CommunityNft]:
         return self.db.scalars(
             select(models.CommunityNft)
+            .options(joinedload(models.CommunityNft.community, innerjoin=False))
             .filter_by(wallet_id=wallet_id)
         ).unique().all()
 
@@ -96,11 +104,9 @@ class Wallet:
         self.db.commit()
 
 
-
 def get_wallet_repo(db: Session = Depends(get_db)):
     return Wallet(db)
 
 
 WalletRepoDep = Annotated[Wallet, Depends(get_wallet_repo)]
-
 

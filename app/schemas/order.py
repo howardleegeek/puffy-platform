@@ -45,7 +45,7 @@ class OrderItem(BaseModel):
     order_item_id: int 
     order_id: str 
     product_id: str 
-    price: decimal.Decimal
+    price: decimal.Decimal = 0.0
     qty: int
 
     class Config:
@@ -54,6 +54,7 @@ class OrderItem(BaseModel):
 class ShippingAddress(BaseModel):
     id: str = Field(max_length=255, default=None)
     name: Optional[str] = Field(max_length=50, default=None)
+    email: Optional[str] = Field(max_length=255, default=None)
     phone_number: Optional[str] = Field(max_length=50, default=None)
     address_line_1: Optional[str] = Field(max_length=100, default=None)
     address_line_2: Optional[str] = Field(max_length=100, default=None)
@@ -95,7 +96,6 @@ class Payment(BaseModel):
 
     class Config:
         from_attributes = True
-
 
 
 class Order(BaseModel):

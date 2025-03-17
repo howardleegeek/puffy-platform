@@ -18,13 +18,17 @@ class Product(BaseTable):
         String(255), nullable=False, index=True)
     description: Mapped[str] = mapped_column(
         String(512), nullable=False, index=True)
+    community: Mapped[str] = mapped_column(
+        String(255), nullable=True)
     price = mapped_column(DECIMAL(20, 2)) # cent 159.99 15999 as cent
+    qty: Mapped[int] = mapped_column(Integer, nullable=False)
     sm_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
     md_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
     lg_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
     image_url: Mapped[str] = mapped_column(String(255), nullable=True)
     reward_points: Mapped[int] = mapped_column(Integer, nullable=False)
     reward_referee_points: Mapped[int] = mapped_column(Integer, nullable=False)
+    
 
 
 class TieredReward(BaseTable):

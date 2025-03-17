@@ -5,22 +5,30 @@ from typing_extensions import Annotated
 from fastapi import Depends
 
 from app.db import *
+from app.db.cache import CacheDb
+from app.db.order import Order as OrderRepo
+from app.db.product import Product as ProductRepo
+from app.db.wallet import Wallet as WalletRepo
+from app.db.community import Community as CommunityRepo
 import app.schemas as schemas 
 import app.models as models
+from app.services.error import *
+
 
 logger = logging.getLogger()
-
 
 
 class OrderService:
 
     def __init__(self, 
-        repo: OrderRepoDep, 
-        price_db: ProductRepoDep, 
-        cache_db: CacheDbDep
+        repo: OrderRepo, 
+        product_db: ProductRepo,
+        wallet_db: WalletRepo,
+        cache_db: CacheDb
     ):
         self.repository = repo
-        self.price_db = price_db
+        self.product_db = product_db
+        self.wallet_db = wallet_db
         self.cache_db = cache_db
 
     def get_orders(self, **kwargs) -> List[schemas.Order]:
@@ -33,12 +41,35 @@ class OrderService:
             return result[0]
         return None 
 
-    def create_order(self, order: schemas.Order) -> schemas.Order:
+    def create_order(self, order: schemas.Order) -> Optional[schemas.Order]:
         logger.info("create order %s", order)
+        if not self.validate_order(order):
+            logger.info("invalid order")
+            raise InvalidOrder(f"{order} has invalid product")
+        # verify community and nft
+        if order.order_type == "community":
+            community_nft = self.wallet_db.get_community_nft(id=order.nft_id)
+            if community_nft is None:
+                raise InvalidNFTError(f"community nft {order.nft_id} not found")
+            if community_nft.used:
+                raise InvalidNFTError(f"community nft {order.nft_id} has been used")
+            community = order.get_community(order)
+            if community_nft.community.name != community:
+                raise InvalidNFTError(f"community nft {order.nft_id} not in community {community}")
         order.price = self._get_order_price(order)
         order_db = models.Order(**order.dict())
         order_db_new = self.repository.create_order(order_db)
         return schemas.Order.model_validate(order_db_new)
+
+    def validate_order(self, order: schemas.Order) -> bool:
+        # 1 order include only 1 vape or none vape + multiple pod
+        return True
+
+    def get_community(self, order: schemas.Order) -> Optional[str]:
+        for item in order.items:
+            if item.community:
+                return item.community
+        return None 
 
     def create_payment(self, order_id: str, payment: schemas.Payment):
         payment_db = models.Payment(**payment.dict())
@@ -47,14 +78,9 @@ class OrderService:
     def _get_order_price(self, order: schemas.Order) -> decimal.Decimal:
         total_price = 0
         for item in order.items:
-            if order.order_type == "community" and item.id == "vape":
-                # for NFT owners
-                price = 0
-            else:
-                price = self._get_item_price(item.id)
-            item.price = price
+            item.price = self._get_item_price(item.id)
             total_price += item.price
-        shipping_fee = self._get_shipping_fee(order.shipping_address.country)
+        shipping_fee = self._get_shipping_fee(order)
         return total_price + shipping_fee
 
     def _get_item_price(self, item_id: str):
@@ -64,8 +90,8 @@ class OrderService:
             self.cache_db.set_data(f"item:{item_id}", price)
         return price
 
-    def _get_shipping_fee(self, country):
-        if country in ["CN", "US"]:
+    def _get_shipping_fee(self, order: schemas.Order):
+        if order.shipping_address.country in ["CN", "US"]:
             return 50
         return 40
     
@@ -82,9 +108,10 @@ class OrderService:
 def get_order_service(
     o_repo: OrderRepoDep, 
     p_repo: ProductRepoDep, 
+    w_repo: WalletRepoDep,
     cache_db: CacheDbDep
 ):
-    return OrderService(o_repo, p_repo, cache_db)
+    return OrderService(o_repo, p_repo, w_repo, cache_db)
 
 
 OrderServiceDep = Annotated[
