@@ -1,4 +1,5 @@
 from app.models.base import BaseTable
+from app.models.community import Community
 from sqlalchemy import Boolean, ForeignKey, Integer, BigInteger, String, DateTime, Enum
 from sqlalchemy.types import DECIMAL
 import datetime
@@ -154,11 +155,11 @@ class CommunityNft(BaseTable):
     wallet_id: Mapped[str] = mapped_column(
         ForeignKey("wallets.id"))
     used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    meta_name: Mapped[str] = mapped_column(String(255))
-    meta_image: Mapped[str] = mapped_column(String(255))
-    meta_content_url: Mapped[str] = mapped_column(String(255))
-    meta_description: Mapped[str] = mapped_column(String(255))
-    community: Mapped["Community"] = relationship()
+    meta_name: Mapped[str] = mapped_column(String(255), nullable=True)
+    meta_image: Mapped[str] = mapped_column(String(255), nullable=True)
+    meta_content_url: Mapped[str] = mapped_column(String(255), nullable=True)
+    meta_description: Mapped[str] = mapped_column(String(255), nullable=True)
+    community = relationship("Community", back_populates="nfts")
 
 
 class Referral(BaseTable):

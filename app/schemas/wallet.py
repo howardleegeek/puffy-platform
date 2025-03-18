@@ -1,4 +1,5 @@
 from app.schemas.base import BaseModel
+from app.schemas.community import Community
 from enum import Enum
 from pydantic import Field
 from typing import List, Optional
@@ -90,6 +91,7 @@ class CommunityNft(BaseModel):
     meta_image: str
     meta_content_url: str
     meta_description: str 
+    community: Optional[Community]
 
     class Config:
         from_attributes = True

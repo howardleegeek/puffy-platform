@@ -11,4 +11,6 @@ class Community(BaseModel):
     name: Optional[str] = Field(max_length=255, default=None)
     collection_address: Optional[str] = Field(max_length=255, default=None)
     chain: Optional[str] = Field(max_length=255, default=None)
-
+    
+    class Config:
+        from_attributes = True

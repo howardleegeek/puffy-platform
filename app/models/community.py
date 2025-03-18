@@ -18,5 +18,6 @@ class Community(BaseTable):
     name: Mapped[str] = mapped_column(String(255))
     collection_address: Mapped[str] = mapped_column(String(255))
     chain: Mapped[str] = mapped_column(String(255))
+    nfts = relationship("CommunityNft", back_populates="community")
 
 

@@ -84,14 +84,14 @@ class Wallet:
     def get_community_nft(self, **kwargs) -> Optional[models.CommunityNft]:
         return self.db.scalars(
             select(models.CommunityNft)
-                .options(joinedload(models.CommunityNft.community, innerjoin=False))
+                .options(joinedload(models.CommunityNft.community, innerjoin=True))
                 .filter_by(**kwargs)
         ).unique().one_or_none
 
     def get_community_nfts(self, wallet_id: str) -> List[models.CommunityNft]:
         return self.db.scalars(
             select(models.CommunityNft)
-            .options(joinedload(models.CommunityNft.community, innerjoin=False))
+            .options(joinedload(models.CommunityNft.community, innerjoin=True))
             .filter_by(wallet_id=wallet_id)
         ).unique().all()
 
