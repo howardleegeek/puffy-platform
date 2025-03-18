@@ -27,7 +27,7 @@ class Token:
         }
         return jwt.encode(payload, self.secret, algorithm="HS256")
 
-    def parse_token(token: Optional[str]) -> Optional[WalletSchema]:
+    def parse_token(self, token: Optional[str]) -> Optional[WalletSchema]:
         if token is None:
             logger.info("wallet token is None, skip parsing")
             return None

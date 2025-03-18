@@ -62,7 +62,7 @@ class ShippingAddress(BaseModel):
     state: Optional[str] = Field(max_length=100, default=None)
     country: Optional[str] = Field(max_length=100, default=None)
     postal_code: Optional[str] = Field(max_length=100, default=None)
-    pcc: Optional[str] = Field(max_length=100, default=None)
+    pccc: Optional[str] = Field(max_length=100, default=None)
     
     class Config:
         from_attributes = True

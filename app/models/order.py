@@ -47,7 +47,7 @@ class Order(BaseTable):
     id: Mapped[str] = mapped_column(
         String(255), primary_key=True, nullable=False)
     wallet_id: Mapped[str] = mapped_column(
-        String(255), ForeignKey('users.id'), nullable=False)
+        String(255), ForeignKey('wallets.id'), nullable=False)
     order_type: Mapped[str] = mapped_column( # normal, nft, referred
         String(255), nullable=False) 
     price: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
@@ -89,7 +89,7 @@ class ShippingAddress(BaseTable):
     state: Mapped[str] = mapped_column(String(100), nullable=True)
     country: Mapped[str] = mapped_column(String(100), nullable=True)
     postal_code: Mapped[str] = mapped_column(String(100), nullable=True)
-    pcc: Mapped[str] = mapped_column(String(100), nullable=True)
+    pccc: Mapped[str] = mapped_column(String(100), nullable=True)
     order: Mapped["Order"] = relationship(back_populates="shipping_address")
 
 
