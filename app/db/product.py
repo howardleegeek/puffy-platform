@@ -5,6 +5,7 @@ import decimal
 from typing_extensions import Annotated
 from sqlalchemy.orm import Session
 from fastapi import Depends
+from sqlalchemy import select
 
 import app.models as models
 import app.schemas as schemas 

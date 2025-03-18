@@ -4,6 +4,8 @@ from typing import List, Optional
 from typing_extensions import Annotated
 from sqlalchemy.orm import Session
 from fastapi import Depends 
+from sqlalchemy import select
+from sqlalchemy.orm import joinedload
 
 import app.models as models
 import app.schemas as schemas 
@@ -31,7 +33,7 @@ class Wallet:
         ).unique().all()
 
     def get_wallet(self, **kwargs) -> Optional[models.Wallet]:
-        result = get_wallets(db, **kwargs)
+        result = self.get_wallets(**kwargs)
         if result:
             return result[0]
         return None

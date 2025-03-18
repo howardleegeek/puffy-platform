@@ -39,7 +39,6 @@ class RewardRecord(BaseTable):
     points: Mapped[int] = mapped_column(Integer, nullable=False)
     usd: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime)
-    wallet: Mapped["Wallet"] = relationship(back_populates="records")
 
 
 class Wallet(BaseTable):
@@ -58,9 +57,8 @@ class Wallet(BaseTable):
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime)
     updated_at: Mapped[datetime.datetime] = mapped_column(
         DateTime, nullable=True)
-    balance: Mapped["Balance"] = relationship(back_populates="wallet")
-    records: Mapped[List["RewardRecord"]] = relationship(
-        back_populates="wallet")
+    balance: Mapped["Balance"] = relationship()
+    records: Mapped[List["RewardRecord"]] = relationship()
     referral: Mapped["Referral"] = relationship()
 
     def get_level(self) -> int:
@@ -125,11 +123,10 @@ class Balance(BaseTable):
         ForeignKey("wallets.id"), primary_key=True)
     referrals = mapped_column(Integer, nullable=False)
     indirect_referrals = mapped_column(Integer, nullable=False)
-    points = mapped_column(Integer, index=True, nullable=False)
+    points = mapped_column(Integer, nullable=False)
     usd = mapped_column(DECIMAL(20, 9), nullable=False)
     total_usd = mapped_column(DECIMAL(20, 9), nullable=False)
     updated_at = mapped_column(DateTime, nullable=True)
-    wallet: Mapped["Wallet"] = relationship(back_populates="balance")
 
     def get_level(self) -> int:
         if self.referrals <= 5:
@@ -184,5 +181,4 @@ class ReferralRelationship(BaseTable):
         String(255), ForeignKey("wallets.id"), nullable=False)
     referrer: Mapped[str] = mapped_column(
         String(255), ForeignKey("wallets.id"), nullable=False)
-    referee_wallet: Mapped["Wallet"] = relationship()
-    referrer_wallet: Mapped["Wallet"] = relationship()
+
