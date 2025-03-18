@@ -26,8 +26,8 @@ class Wallet:
             return None
         return schemas.Wallet.model_validate(wallet_db)
     
-    def get_wallet(self, address: str) -> Optional[schemas.Wallet]:
-        wallet_db = self.repo.get_wallet(address)
+    def get_wallet(self, **kwargs) -> Optional[schemas.Wallet]:
+        wallet_db = self.repo.get_wallet(**kwargs)
         if wallet_db is None:
             return None
         return schemas.Wallet.model_validate(wallet_db)
