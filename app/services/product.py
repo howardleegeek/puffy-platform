@@ -25,7 +25,8 @@ class ProductService:
         products_db = self.repository.get_products()
         for p in products_db:
             print("product ", p)
-        return [schemas.Product.model_validate(p) for p in products_db]
+            print(type(p))
+        return [schemas.Product.from_orm(p) for p in products_db]
 
 
 def get_product_service(

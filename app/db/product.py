@@ -14,7 +14,7 @@ from app.db.base import get_db
 
 class Product:
 
-    def __init__(self, db: Session = Depends(get_db)):
+    def __init__(self, db: Session):
         self.db = db
 
     def get_product(self, product_id: str) -> models.Product:

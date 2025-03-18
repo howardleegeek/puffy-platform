@@ -20,8 +20,8 @@ from app.db import *
 
 
 router = APIRouter(
-    prefix="/product",
-    tags=["Product"]
+    prefix="/info",
+    tags=["Info"]
 )
 
 

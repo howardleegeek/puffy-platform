@@ -23,4 +23,4 @@ class Product(BaseModel):
     reward_referee_points: int = 0
 
     class Config:
-        from_attributes: True
+        from_attributes = True
