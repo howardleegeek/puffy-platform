@@ -11,7 +11,9 @@ from decimal import Decimal
 
 
 class Product(BaseTable):
+
     __tablename__ = 'products'
+    
     id: Mapped[str] = mapped_column(  #ubs1, puffy1, 
         String(255), primary_key=True)
     name: Mapped[str] = mapped_column(

@@ -23,6 +23,8 @@ class ProductService:
 
     def get_products(self) -> List[schemas.Product]:
         products_db = self.repository.get_products()
+        for p in products_db:
+            print("product ", p)
         return [schemas.Product.model_validate(p) for p in products_db]
 
 
