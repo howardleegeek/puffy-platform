@@ -7,7 +7,7 @@ from datetime import datetime
 
 
 class Community(BaseModel):
-    id: Optional[int] = Field(max_length=255, default=0)
+    id: Optional[int] = 0
     name: Optional[str] = Field(max_length=255, default=None)
     collection_address: Optional[str] = Field(max_length=255, default=None)
     chain: Optional[str] = Field(max_length=255, default=None)

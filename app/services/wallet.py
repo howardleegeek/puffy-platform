@@ -37,7 +37,7 @@ class Wallet:
 
     def get_community_nfts(self, wallet_id: str) -> List[schemas.CommunityNft]:
         nfts = self.repo.get_community_nfts(wallet_id)
-        logger.info("abc %s", nfts[0])
+        print("abc %s", nfts[0])
         for i in nfts:
             logger.info(i)
         return [schemas.CommunityNft.model_validate(nft) for nft in nfts]

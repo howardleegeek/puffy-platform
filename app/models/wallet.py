@@ -146,7 +146,7 @@ class CommunityNft(BaseTable):
     # user uses community nfts to get a discount
     __tablename__ = 'community_nfts'
 
-    id: Mapped[str] = mapped_column(
+    id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True)
     nft_address: Mapped[str] = mapped_column(
         String(255), index=True, nullable=False)
