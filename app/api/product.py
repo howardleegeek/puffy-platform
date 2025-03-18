@@ -28,8 +28,12 @@ router = APIRouter(
 logger = logging.getLogger(__name__)
 
 
-@router.get("/")
+@router.get("/products")
 def get_products(product_service: ProductServiceDep) -> List[schemas.Product]:
-    return product_service.get_products()
+    try:
+        return product_service.get_products()
+    except Exception as err:
+        print(err)
+        raise ServerError.DB_ERROR.http()
 
     
