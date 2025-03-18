@@ -60,11 +60,15 @@ class Order:
                 .filter_by(**kwargs)
             ).unique().one_or_none
     
-    def update_order_shipping_address(self, order_id: str, address: models.ShippingAddress):
-        order = self.get_order(id=order_id)
-        if order is None:
+    def update_order_shipping_address(self, order_id: str, address: schemas.ShippingAddress):
+        order_db = self.get_order(id=order_id)
+        address_db = order_db.shipping_address
+        if order_db is None:
             raise RecordNotFoundError(f"order {order_id} not found")
-        order.shipping_address = address
+        for k, v in address.dict().items():
+            if k == "id":
+                continue
+            setattr(address_db, k, v)
         self.db.commit()
 
 

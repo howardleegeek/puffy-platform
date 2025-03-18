@@ -99,11 +99,9 @@ class OrderService:
         self, 
         order_id: str, 
         address: schemas.ShippingAddress):
-        address_db = models.ShippingAddress(**address.dict())
         self.repository.update_order_shipping_address(
             order_id = order_id,
-            address = address_db
-            )
+            address = address)
 
 def get_order_service(
     o_repo: OrderRepoDep, 
