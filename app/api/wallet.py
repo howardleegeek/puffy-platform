@@ -252,7 +252,8 @@ def pay_order(
 ) -> SuccessResp:
     # for sol payment with usdc, pay order creates a payment record with transaction_id
     # later will be updated by background job
-    order_service.pay_order(
+    order_service.create_payment(
+        wallet_id=wallet.id,
         order_id=order_id,
         transaction_id=req.transaction_id
     )

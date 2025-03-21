@@ -5,7 +5,7 @@ class InvalidNFTError(Exception):
         super().__init__(msg)
 
 
-class InvalidValid(Exception):
+class UnauthorizedError(Exception):
     """Raised when an invalid NFT ID is provided."""
     def __init__(self, msg: str):
         self.msg = msg

@@ -65,15 +65,31 @@ class OrderService:
         # 1 order include only 1 vape or none vape + multiple pod
         return True
 
+    def verify_ownership(self, wallet_id: str, order_id: str) -> bool:
+        order = self.get_order(id=order_id)
+        if order is None:
+            return False
+        return order.wallet_id == wallet_id
+
     def get_community(self, order: schemas.Order) -> Optional[str]:
         for item in order.items:
             if item.community:
                 return item.community
         return None 
 
-    def create_payment(self, order_id: str, payment: schemas.Payment):
-        payment_db = models.Payment(**payment.dict())
-        return self.repository.create_payment(order_id, payment_db)
+    def create_payment(self, 
+        wallet_id: str,
+        order_id: str, 
+        transaction_id: str):
+        if not self.verify_ownership(wallet_id, order_id):
+            logger.info("wallet %s is not the owner of order %s", wallet_id, order_id)
+            raise UnauthorizedError(f"wallet {wallet_id} is not the owner of order {order_id}")
+        self.repository.create_payment(
+            order_id = order_id,
+            payment = schemas.Payment(
+                transaction_id=transaction_id, 
+                status="new")
+        )
 
     def _get_order_price(self, order: schemas.Order) -> decimal.Decimal:
         total_price = 0
@@ -97,22 +113,15 @@ class OrderService:
     
     def update_order_shipping_address(
         self, 
+        wallet_id: str,
         order_id: str, 
         address: schemas.ShippingAddress):
+        if not self.verify_ownership(wallet_id, order_id):
+            logger.info("wallet %s is not the owner of order %s", wallet_id, order_id)
+            raise UnauthorizedError(f"wallet {wallet_id} is not the owner of order {order_id}")
         self.repository.update_order_shipping_address(
             order_id = order_id,
             address = address)
-    
-    def pay_order(
-        self,
-        order_id: str,
-        transaction_id: str):
-        self.repository.create_payment(
-            order_id = order_id,
-            payment = schemas.Payment(
-                transaction_id=transaction_id, 
-                status="new")
-        )
 
 
 def get_order_service(
