@@ -9,8 +9,8 @@ from fastapi import Depends
 from app.config import SettingsDep
 from app.schemas.wallet import Wallet as WalletSchema
 
-logger = logging.getLogger()
 
+logger = logging.getLogger(__name__)
 
 
 class Token:

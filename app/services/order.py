@@ -15,7 +15,7 @@ import app.models as models
 from app.services.error import *
 
 
-logger = logging.getLogger()
+logger = logging.getLogger(__name__)
 
 
 class OrderService:

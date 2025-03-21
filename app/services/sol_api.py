@@ -14,7 +14,7 @@ from app.config import SettingsDep, Settings
 from app.plib.utils import addr_b64_to_hex
 
 
-logger = logging.getLogger()
+logger = logging.getLogger(__name__)
 
 
 class SolApi:

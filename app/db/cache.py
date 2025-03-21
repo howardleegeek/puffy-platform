@@ -7,15 +7,19 @@ from datetime import timedelta
 from typing_extensions import Annotated
 from fastapi import Depends
 import app.schemas as schemas
+from app.config import Settings, get_settings, SettingsDep
 
 
-logger = logging.getLogger("up")
+logger = logging.getLogger(__name__)
 
 
 class CacheDb:
-    def __init__(self, redis_host='localhost', redis_port=6379, redis_db=0):
+    #def __init__(self, redis_host='localhost', redis_port=6379, redis_db=0):
+    def __init__(self, settings: Settings):
         self.redis_client = redis.Redis(
-            host=redis_host, port=redis_port, db=redis_db)
+            host=settings.redis_host, 
+            port=settings.redis_port, 
+            db=settings.redis_db)
 
     def new_session(self, data: schemas.SessionData):
         session_id = str(uuid.uuid4())
@@ -29,7 +33,7 @@ class CacheDb:
             logger.info("session not found or expired %s", session_id)
             return None
         try:
-            return SessionData.model_validate_json(data)
+            return schemas.SessionData.model_validate_json(data)
         except Exception as err:
             logger.error("parse session data failed %s", err)
             return None
@@ -44,12 +48,12 @@ class CacheDb:
         self.redis_client.delete(session_id)
 
 
-_CACHE_INSTANCE = CacheDb()
+_CACHE_INSTANCE = CacheDb(get_settings())
 
 
 def get_cache_db():
     try:
-        yield _CACHE_INSTANCE
+        return _CACHE_INSTANCE
     except Exception as err:
         logger.error("get cache db failed %s", err)
         

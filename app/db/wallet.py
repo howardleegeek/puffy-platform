@@ -13,7 +13,7 @@ from app.db.base import get_db
 from app.db.err import *
 
 
-logger = logging.getLogger()
+logger = logging.getLogger(__name__)
 
 
 class Wallet:

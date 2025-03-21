@@ -9,7 +9,7 @@ from app.db.community import Community as CommunityRepo, CommunityRepoDep
 import app.schemas as schemas
 
 
-logger = logging.getLogger()
+logger = logging.getLogger(__name__)
 
 
 class Wallet:

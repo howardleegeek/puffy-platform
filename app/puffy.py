@@ -31,20 +31,19 @@ puffy = start_app()
 load_dotenv()
 
 
-def get_logger(n):
+def setup_logging():
     pid = os.getpid()
-    alogger = logging.getLogger(n)
-    alogger.setLevel(logging.DEBUG)
     fhandler = logging.handlers.RotatingFileHandler(
-        f'logs/{n}-{pid}.log', mode='a', encoding='utf-8', maxBytes=6000000, backupCount=2)
+        f'logs/puffy-{pid}.log', mode='a', encoding='utf-8', maxBytes=6000000, backupCount=2)
     fmt = logging.Formatter(
         '{asctime} {process} {filename}:{lineno} {name} {levelname:8s} {message}', style='{')
     fhandler.setFormatter(fmt)
-    alogger.addHandler(fhandler)
     shandler = logging.StreamHandler()
     shandler.setFormatter(fmt)
-    alogger.addHandler(shandler)
-    return alogger
+    logging.basicConfig(
+        level=logging.DEBUG,
+        #format='{asctime} {process} {filename}:{lineno} {name} {levelname:8s} {message}',
+        handlers=[fhandler, shandler]
+    )
 
-
-logger = get_logger('__main__')
+setup_logging()
