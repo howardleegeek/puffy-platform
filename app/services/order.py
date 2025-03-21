@@ -102,6 +102,18 @@ class OrderService:
         self.repository.update_order_shipping_address(
             order_id = order_id,
             address = address)
+    
+    def pay_order(
+        self,
+        order_id: str,
+        transaction_id: str):
+        self.repository.create_payment(
+            order_id = order_id,
+            payment = schemas.Payment(
+                transaction_id=transaction_id, 
+                status="new")
+        )
+
 
 def get_order_service(
     o_repo: OrderRepoDep, 

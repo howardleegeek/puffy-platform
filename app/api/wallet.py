@@ -239,6 +239,26 @@ def update_order_shipping_address(
     return SuccessResp()
 
 
+class PayReq(BaseModel):
+    transaction_id: str
+
+
+@router.post("/orders/{order_id}")
+def pay_order(
+    order_id: str,
+    req: PayReq,
+    wallet: WalletAuthDep,
+    order_service: OrderServiceDep
+) -> SuccessResp:
+    # for sol payment with usdc, pay order creates a payment record with transaction_id
+    # later will be updated by background job
+    order_service.pay_order(
+        order_id=order_id,
+        transaction_id=req.transaction_id
+    )
+    return SuccessResp()
+
+
 class TwitterOauth(BaseModel):
     auth_code: str
 
