@@ -121,8 +121,8 @@ class Payment(BaseTable):
     value: Mapped[int] = mapped_column(BigInteger, nullable=True)
     amount = mapped_column(DECIMAL(20, 9))
     currency = mapped_column(String(30), nullable=True)
-    created_at = mapped_column(DateTime, index=True)
-    transferred_at = mapped_column(DateTime, index=True)
+    created_at = mapped_column(DateTime, index=True, nullable=True)
+    transferred_at = mapped_column(DateTime, index=True, nullable=True)
     success = mapped_column(Boolean)
     status = mapped_column(String(30), nullable=True)
     order: Mapped["Order"] = relationship(

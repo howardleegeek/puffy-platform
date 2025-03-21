@@ -18,6 +18,7 @@ from app.services import *
 import app.schemas as schemas
 from app.db import *
 
+import traceback
 
 router = APIRouter(
     prefix="/wallet",
@@ -215,12 +216,13 @@ def create_order(
     req: schemas.Order,
     wallet: WalletAuthDep,
     order_service: OrderServiceDep
-) -> List[schemas.Order]:
+) -> schemas.Order:
     logger.info("create order %s", req)
     req.wallet_id = wallet.id
     try: 
         return order_service.create_order(req)
     except Exception as err:
+        traceback.print_exc()
         logger.error("create order failed %s", err)
         raise UserError.INVALID_REQUEST.http()
 
@@ -232,11 +234,16 @@ def update_order_shipping_address(
     wallet: WalletAuthDep,
     order_service: OrderServiceDep
 ) -> SuccessResp:
-    order_service.update_order_shipping_address(
-        order_id=order_id,
-        address=req
-    )
-    return SuccessResp()
+    try:
+        order_service.update_order_shipping_address(
+            wallet_id=wallet.id,
+            order_id=order_id,
+            address=req
+        )
+        return SuccessResp()
+    except Exception as err:
+        logger.error("update address failed %s", err)
+        raise UserError.INVALID_REQUEST.http()
 
 
 class PayReq(BaseModel):
@@ -252,12 +259,16 @@ def pay_order(
 ) -> SuccessResp:
     # for sol payment with usdc, pay order creates a payment record with transaction_id
     # later will be updated by background job
-    order_service.create_payment(
-        wallet_id=wallet.id,
-        order_id=order_id,
-        transaction_id=req.transaction_id
-    )
-    return SuccessResp()
+    try:
+        order_service.create_payment(
+            wallet_id=wallet.id,
+            order_id=order_id,
+            transaction_id=req.transaction_id
+        )
+        return SuccessResp()
+    except Exception as err:
+        logger.error("create payment failed %s", err)
+        raise UserError.INVALID_REQUEST.http()
 
 
 class TwitterOauth(BaseModel):

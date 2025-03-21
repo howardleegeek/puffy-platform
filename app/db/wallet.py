@@ -86,7 +86,7 @@ class Wallet:
             select(models.CommunityNft)
                 .options(joinedload(models.CommunityNft.community, innerjoin=True))
                 .filter_by(**kwargs)
-        ).unique().one_or_none
+        ).unique().one_or_none()
 
     def get_community_nfts(self, wallet_id: str) -> List[models.CommunityNft]:
         return self.db.scalars(

@@ -38,11 +38,14 @@ class CacheDb:
             logger.error("parse session data failed %s", err)
             return None
 
-    def cache_data(self, key: str, data: str, exp: int = 12):
+    def set_data(self, key: str, data: str, exp: int = 12):
         self.redis_client.set(key, data, ex=timedelta(hours=exp))
 
     def get_data(self, key: str) -> Optional[str]:
-        return self.redis_client.get(key)
+        result = self.redis_client.get(key)
+        if result:
+            return result.decode(encoding="utf-8")
+        return None
 
     def close_session(self, session_id):
         self.redis_client.delete(session_id)

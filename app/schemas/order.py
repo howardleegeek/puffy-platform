@@ -42,8 +42,8 @@ class OrderToken(BaseModel):
     order_id: str
 
 class OrderItem(BaseModel):
-    order_item_id: int 
-    order_id: str 
+    order_item_id: Optional[int] = None
+    order_id: Optional[str] = None
     product_id: str 
     price: decimal.Decimal = 0.0
     qty: int
@@ -106,13 +106,13 @@ class Order(BaseModel):
     currency: Optional[str] = 'USD'
     shipping_fee: Optional[decimal.Decimal] = 0
     referral_code: Optional[str] = None
-    nft_id: Optional[str] = None
+    nft_id: Optional[int] = None
     status: Optional[str] = Field(max_length=32, default=None)
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
     addr_locked: Optional[bool] = False
-    order_token: Optional[OrderToken]
-    items: Optional[List[OrderItem]]
+    order_token: Optional[OrderToken] = None
+    items: Optional[List[OrderItem]] = []
     payment: Optional[Payment] = None
     shipping_address: Optional[ShippingAddress] = None
     shipping_track: Optional[List[ShippingTrack]] = []

@@ -1,4 +1,6 @@
+import uuid
 import logging 
+import datetime
 from typing import List, Optional
 from typing_extensions import Annotated
 
@@ -39,14 +41,31 @@ class Order:
             return result[0]
         return None
 
-    def create_order(self, order: models.Order) -> models.Order:
-        self.db.add(order)
+    def create_order(self, order: schemas.Order) -> models.Order:
+        items_db = []
+        for item in order.items:
+            items_db.append(models.OrderItem(**item.dict()))
+        address_db = models.ShippingAddress(**order.shipping_address.dict())
+        order_db = models.Order(
+                id=str(uuid.uuid4()),
+                wallet_id=order.wallet_id,
+                order_type=order.order_type,
+                price=order.price,
+                currency=order.currency,
+                shipping_fee=order.shipping_fee,
+                referral_code=order.referral_code,
+                nft_id=order.nft_id,
+                status="new",
+                created_at=datetime.datetime.now(),
+                addr_locked=False)
+        order_db.items = items_db
+        order_db.shipping_address = address_db
+        self.db.add(order_db)
         self.db.commit()
-        self.db.refresh(order)
-        return order
+        self.db.refresh(order_db)
+        return order_db
 
-    def create_payment(self, order_id: str, payment: models.Payment) -> models.Payment:
-        payment.order_id = order_id
+    def create_payment(self, payment: models.Payment) -> models.Payment:
         self.db.add(payment)
         self.db.commit()
         self.db.refresh(payment)
@@ -58,7 +77,7 @@ class Order:
         return self.db.scalars(
             select(models.CommunityNft)
                 .filter_by(**kwargs)
-            ).unique().one_or_none
+            ).unique().one_or_none()
     
     def update_order_shipping_address(self, order_id: str, address: schemas.ShippingAddress):
         order_db = self.get_order(id=order_id)

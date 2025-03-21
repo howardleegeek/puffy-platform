@@ -1,3 +1,4 @@
+import datetime
 import logging 
 import decimal
 from typing import List, Optional
@@ -48,18 +49,19 @@ class OrderService:
             raise InvalidOrder(f"{order} has invalid product")
         # verify community and nft
         if order.order_type == "community":
+            if order.nft_id is None:
+                raise InvalidNFTError(f"community nft {order.nft_id} not found")
             community_nft = self.wallet_db.get_community_nft(id=order.nft_id)
             if community_nft is None:
                 raise InvalidNFTError(f"community nft {order.nft_id} not found")
             if community_nft.used:
                 raise InvalidNFTError(f"community nft {order.nft_id} has been used")
-            community = order.get_community(order)
+            community = self.get_community(order)
             if community_nft.community.name != community:
                 raise InvalidNFTError(f"community nft {order.nft_id} not in community {community}")
         order.price = self._get_order_price(order)
-        order_db = models.Order(**order.dict())
-        order_db_new = self.repository.create_order(order_db)
-        return schemas.Order.model_validate(order_db_new)
+        order_db = self.repository.create_order(order)
+        return schemas.Order.model_validate(order_db)
 
     def validate_order(self, order: schemas.Order) -> bool:
         # 1 order include only 1 vape or none vape + multiple pod
@@ -73,8 +75,9 @@ class OrderService:
 
     def get_community(self, order: schemas.Order) -> Optional[str]:
         for item in order.items:
-            if item.community:
-                return item.community
+            product_db = self.product_db.get_product(item.product_id)
+            if product_db and product_db.community:
+                return product_db.community
         return None 
 
     def create_payment(self, 
@@ -84,27 +87,27 @@ class OrderService:
         if not self.verify_ownership(wallet_id, order_id):
             logger.info("wallet %s is not the owner of order %s", wallet_id, order_id)
             raise UnauthorizedError(f"wallet {wallet_id} is not the owner of order {order_id}")
-        self.repository.create_payment(
+        self.repository.create_payment(models.Payment(
+            id=transaction_id,
             order_id = order_id,
-            payment = schemas.Payment(
-                transaction_id=transaction_id, 
-                status="new")
-        )
+            status="new",
+            created_at=datetime.datetime.now(),
+            success=0))
 
     def _get_order_price(self, order: schemas.Order) -> decimal.Decimal:
         total_price = 0
         for item in order.items:
-            item.price = self._get_item_price(item.id)
+            item.price = self._get_item_price(item.product_id)
             total_price += item.price
         shipping_fee = self._get_shipping_fee(order)
         return total_price + shipping_fee
 
-    def _get_item_price(self, item_id: str):
-        price = self.cache_db.get_data(f"item:{item_id}")
+    def _get_item_price(self, product_id: str) -> decimal.Decimal:
+        price = self.cache_db.get_data(f"product:{product_id}")
         if price is None:
-            price = self.price_db.get_item_price(item_id)
-            self.cache_db.set_data(f"item:{item_id}", price)
-        return price
+            price = self.product_db.get_price(product_id)
+            self.cache_db.set_data(f"product:{product_id}", str(price))
+        return decimal.Decimal(price)
 
     def _get_shipping_fee(self, order: schemas.Order):
         if order.shipping_address.country in ["CN", "US"]:
