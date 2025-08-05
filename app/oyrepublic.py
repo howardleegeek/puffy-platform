@@ -1,22 +1,19 @@
-from app.api.wallet import router as wallet_router
-from app.api.product import router as product_router
-from app.config import get_settings
-from app.db.base import Base, engine
-from fastapi import FastAPI, Depends, Request, HTTPException
+import os
 import logging
 import logging.handlers
-from contextlib import contextmanager
+
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
-from fastapi.staticfiles import StaticFiles
-from fastapi import APIRouter
-import os
+
+from app.api.user import router as user_router
+from app.config import get_settings
+from app.db.base import Base, engine
 
 
 def start_app():
     app = FastAPI(swagger_ui_parameters={"syntaxHighlight": False}, openapi_url="/apidoc/openapi.json")
-    app.include_router(wallet_router)
-    app.include_router(product_router)
+    app.include_router(user_router)
     settings = get_settings()
     if settings.env == "DEV":
         origins = ["*"]  # Replace "*" with specific origins if needed
@@ -34,7 +31,7 @@ load_dotenv()
 def setup_logging():
     pid = os.getpid()
     fhandler = logging.handlers.RotatingFileHandler(
-        f'logs/puffy-{pid}.log', mode='a', encoding='utf-8', maxBytes=6000000, backupCount=2)
+        f'logs/oysrepublic-{pid}.log', mode='a', encoding='utf-8', maxBytes=6000000, backupCount=2)
     fmt = logging.Formatter(
         '{asctime} {process} {filename}:{lineno} {name} {levelname:8s} {message}', style='{')
     fhandler.setFormatter(fmt)

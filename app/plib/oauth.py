@@ -2,11 +2,16 @@ import requests
 import base64
 import logging
 from typing import Optional
+from app.schemas.user import TwitterOauthResult
 
 
-logger = logging.getLogger("up")
+logger = logging.getLogger(__name__)
+
+
 TWITTER_OAUTH = "https://api.twitter.com/2/oauth2/token"
-TWITTER_USER = "https://api.twitter.com/2/users/me"
+TWITTER_USER = "https://api.twitter.com/2/users/me?user.fields=profile_image_url"
+TWITTER_FOLLOW = "https://api.twitter.com/2/users/{}/following"
+TWITTER_DEFAULT_ICON = "https://pbs.twimg.com/profile_images/1922921964575821824/6LyVcddB_normal.jpg"
 
 
 def basic_auth(client_id: str, client_secret: str) -> str:
@@ -20,7 +25,7 @@ def twitter_oauth(
     client_secret: str,
     code: str,
     redirect_url: str
-) -> Optional[str]:
+) -> Optional[TwitterOauthResult]:
     # return user twitter account
     logger.debug("client_id: %s", client_id)
     logger.debug("client secret: %s", client_secret)
@@ -64,9 +69,19 @@ def twitter_oauth(
         data = resp.json()
         logger.debug("profile: %s", data)
         if data and data.get("data") and data.get("data").get("username"):
-            return data.get("data").get("username")
+            if data.get("data").get("profile_image_url"):
+                icon_url = data.get("data").get("profile_image_url")
+            else:
+                icon_url = TWITTER_DEFAULT_ICON
+
+            return TwitterOauthResult(
+                user_name=data.get("data").get("username"),
+                user_id=data.get("data").get("id"),
+                user_icon_url=icon_url,
+                access_token=access_token)
         logger.info("oauth failed ")
         return None
     except Exception as err:
         logger.error("oauth failed %s", err)
         return None
+    

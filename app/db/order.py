@@ -1,100 +1,91 @@
-import uuid
-import logging 
-import datetime
-from typing import List, Optional
-from typing_extensions import Annotated
-
+from typing import Optional, List
 from sqlalchemy.orm import Session
-from fastapi import Depends
-from sqlalchemy import select
-from sqlalchemy.orm import joinedload
 
-import app.models as models
-import app.schemas as schemas 
-from app.db.err import *
-from app.db.base import get_db
+from app.models.order import Product, Order, Payment
+from app.schemas.order import (
+    ProductCreate, 
+    OrderCreate,
+    PaymentCreate,
+    PaymentStatus
+)
+from app.db.err import EntityDoesNotExist
 
+def create_product(db: Session, product: ProductCreate) -> Product:
+    db_product = Product(
+        name=product.name,
+        price=product.price,
+        description=product.description
+    )
+    db.add(db_product)
+    db.commit()
+    db.refresh(db_product)
+    return db_product
 
-logger = logging.getLogger(__name__)
+def get_product(db: Session, product_id: int) -> Product:
+    product = db.query(Product).filter(Product.id == product_id).first()
+    if not product:
+        raise EntityDoesNotExist(f"Product with id {product_id} does not exist")
+    return product
 
+def get_products(db: Session, skip: int = 0, limit: int = 100) -> List[Product]:
+    return db.query(Product).offset(skip).limit(limit).all()
 
+def create_order(db: Session, order: OrderCreate) -> Order:
+    db_order = Order(
+        product_id=order.product_id,
+        user_id=order.user_id
+    )
+    db.add(db_order)
+    db.commit()
+    db.refresh(db_order)
+    return db_order
 
-class Order:
+def get_order(db: Session, order_id: int) -> Order:
+    order = db.query(Order).filter(Order.order_id == order_id).first()
+    if not order:
+        raise EntityDoesNotExist(f"Order with id {order_id} does not exist")
+    return order
 
-    def __init__(self, db: Session):
-        self.db = db
+def get_orders_by_user(db: Session, user_id: int, skip: int = 0, limit: int = 100) -> List[Order]:
+    return db.query(Order)\
+        .filter(Order.user_id == user_id)\
+        .offset(skip)\
+        .limit(limit)\
+        .all()
 
-    def get_orders(self, **kwargs) -> List[models.Order]:
-        logger.info("get order by condition %s", kwargs)
-        return self.db.scalars(
-            select(models.Order)
-                .options(joinedload(models.Order.items, innerjoin=True))
-                .options(joinedload(models.Order.shipping_address, innerjoin=True))
-                .options(joinedload(models.Order.payment, innerjoin=False)) # might be no ton payment
-                .options(joinedload(models.Order.shipping_track, innerjoin=False)) # might be no shipping
-                .filter_by(**kwargs)
-            ).unique().all()
-            
-    def get_order(self, **kwargs) -> Optional[models.Order]:
-        result = self.get_orders(**kwargs)
-        if result:
-            return result[0]
-        return None
+def create_payment(db: Session, payment: PaymentCreate) -> Payment:
+    db_payment = Payment(
+        user_id=payment.user_id,
+        order_id=payment.order_id,
+        transaction_id=payment.transaction_id,
+        amount=payment.amount,
+        status=payment.status
+    )
+    db.add(db_payment)
+    db.commit()
+    db.refresh(db_payment)
+    return db_payment
 
-    def create_order(self, order: schemas.Order) -> models.Order:
-        items_db = []
-        for item in order.items:
-            items_db.append(models.OrderItem(**item.dict()))
-        address_db = models.ShippingAddress(**order.shipping_address.dict())
-        order_db = models.Order(
-                id=str(uuid.uuid4()),
-                wallet_id=order.wallet_id,
-                order_type=order.order_type,
-                price=order.price,
-                currency=order.currency,
-                shipping_fee=order.shipping_fee,
-                referral_code=order.referral_code,
-                nft_id=order.nft_id,
-                status="new",
-                created_at=datetime.datetime.now(),
-                addr_locked=False)
-        order_db.items = items_db
-        order_db.shipping_address = address_db
-        self.db.add(order_db)
-        self.db.commit()
-        self.db.refresh(order_db)
-        return order_db
-
-    def create_payment(self, payment: models.Payment) -> models.Payment:
-        self.db.add(payment)
-        self.db.commit()
-        self.db.refresh(payment)
-        return payment
-
-    def get_community_nft(self, **kwargs) -> Optional[models.CommunityNft]:
-        
-        logger.info("get community nft by condition %s", kwargs)
-        return self.db.scalars(
-            select(models.CommunityNft)
-                .filter_by(**kwargs)
-            ).unique().one_or_none()
+def update_payment_status(
+    db: Session, 
+    payment_id: int, 
+    status: PaymentStatus
+) -> Payment:
+    payment = db.query(Payment).filter(Payment.id == payment_id).first()
+    if not payment:
+        raise EntityDoesNotExist(f"Payment with id {payment_id} does not exist")
     
-    def update_order_shipping_address(self, order_id: str, address: schemas.ShippingAddress):
-        order_db = self.get_order(id=order_id)
-        address_db = order_db.shipping_address
-        if order_db is None:
-            raise RecordNotFoundError(f"order {order_id} not found")
-        for k, v in address.dict().items():
-            if k == "id":
-                continue
-            setattr(address_db, k, v)
-        self.db.commit()
+    payment.status = status
+    db.commit()
+    db.refresh(payment)
+    return payment
 
-
-def get_order_repo(db: Session = Depends(get_db)):
-    return Order(db)
-
-
-OrderRepoDep = Annotated[Order, Depends(get_order_repo)]
-
-
+def get_payment_by_transaction(db: Session, transaction_id: str) -> Payment:
+    payment = db.query(Payment)\
+        .filter(Payment.transaction_id == transaction_id)\
+        .first()
+    if not payment:
+        raise EntityDoesNotExist(
+            f"Payment with transaction id {transaction_id} does not exist"
+        )
+    return payment
