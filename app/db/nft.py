@@ -43,6 +43,10 @@ class Nft:
             logger.info("create nft failed %s", err)
             return None
 
+    def get_campaign(self, **kwargs) -> Optional[models.Campaign]:
+        query = select(models.Campaign).filter_by(**kwargs)
+        return self.db.execute(query).scalars().first()
+    
 
 def get_nft_repo(db: Session = Depends(get_db)):
     return Nft(db)

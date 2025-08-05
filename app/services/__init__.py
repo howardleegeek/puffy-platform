@@ -1,4 +1,4 @@
 from .user import UserServiceDep
-from .wallet import WalletServiceDep
+from .nft import NftServiceDep
 from .token import TokenServiceDep
-from .product import ProductServiceDep
+

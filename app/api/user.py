@@ -126,8 +126,17 @@ def get_campaign(
 ) -> schemas.Campaign:
     try:
         campaign_data = nft_service.get_campaign(campaign_id)
-        collection_data = get_collection_meta(campaign_data.collection_meta_id)
-        campaing_data.nft_name = colleciton_data.nft_name
+        collection_meta = get_collection_meta(campaign_data.collection_meta_id)
+        campaign_data.nft_name = collection_meta.name
+        campaign_data.nft_symbol = collection_meta.symbol
+        campaign_data.nft_description = collection_meta.description
+        campaign_data.nft_collection_id = collection_meta.collection_id
+        campaign_data.nft_merkletree_id = collection_meta.merkletree_id
+        campaign_data.nft_image_url = collection_meta.image_url
+        campaign_data.nft_collection_image_url = collection_meta.collection_image_url
+        campaign_data.nft_video_url = collection_meta.video_url
+        campaign_data.nft_on_chain_image_url = collection_meta.on_chain_image_url
+        campaign_data.nft_gas_fee = collection_meta.gas_fee
         return campaign_data
     except Exception:
         raise UserError.INVALID_CAMPAIGN.http()
@@ -187,21 +196,10 @@ def pay_order(
         raise UserError.INVALID_REQUEST.http()
 
 
-def _get_cached_campaign(campaign: str) -> schemas.Campaign:
-    cache_key = f"campaign_{campaign}"
-    data = sessions.get_data(cache_key)
-    if data is not None:
-        data_dict = json.loads(data)
-        return schemas.Campaign(**data_dict)
-    if campaign.isdigit():
-        campaign_db = crud.get_campaign(db=db, campaign_id=int(campaign))
-    else:
-        campaign_db = crud.get_campaign(db=db, name=campaign)
-    if campaign_db is None:
-        logger.error("campaign not found %s", str(campaign))
-        raise UserError.INVALID_CAMPAIGN.http()
-    campaign_data = schemas.Campaign.from_orm(campaign_db)
-    campaign_data.set_value()
-    sessions.cache_data(cache_key, campaign_data.json())
-    return campaign_data
-
+def get_collection_meta(collection_meta_id: int,
+                        settings: SettingsDep) -> schemas.NftCollectionMeta:
+    return local_api.get_collection_meta(
+        settings.nft_api_token,
+        settings.nft_api_url,
+        collection_meta_id
+    )

@@ -42,6 +42,21 @@ class RewardNft(BaseModel):
     currency: Currency
 
 
+class NftCollectionMeta(BaseModel):
+    id: Optional[int] = None
+    name: Optional[str] = None
+    symbol: Optional[str] = None
+    description: Optional[str] = None
+    chain: Chain
+    collection_id: Optional[str] = None
+    merkletree_id: Optional[str] = None
+    image_url: Optional[str] = None
+    collection_image_url: Optional[str] = None
+    video_url: Optional[str] = None
+    on_chain_image_url: Optional[str] = None
+    gas_fee: Decimal
+    currency: Currency
+
 class Campaign(BaseModel):
     id: int
     name: str

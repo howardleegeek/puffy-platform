@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     mint_url: str
     mint_key: str
     sol_api_url: str
+    nft_api_url: str
+    nft_api_token: str 
 
     model_config = SettingsConfigDict(env_file=".env")
 
