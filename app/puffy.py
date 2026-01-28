@@ -1,5 +1,6 @@
-from app.api.wallet import router as wallet_router
+from app.api.user import router as user_router
 from app.api.product import router as product_router
+from app.api.order import router as order_router
 from app.config import get_settings
 from app.db.base import Base, engine
 from fastapi import FastAPI, Depends, Request, HTTPException
@@ -15,8 +16,9 @@ import os
 
 def start_app():
     app = FastAPI(swagger_ui_parameters={"syntaxHighlight": False}, openapi_url="/apidoc/openapi.json")
-    app.include_router(wallet_router)
+    app.include_router(user_router)
     app.include_router(product_router)
+    app.include_router(order_router)
     settings = get_settings()
     if settings.env == "DEV":
         origins = ["*"]  # Replace "*" with specific origins if needed
@@ -36,7 +38,7 @@ def setup_logging():
     fhandler = logging.handlers.RotatingFileHandler(
         f'logs/puffy-{pid}.log', mode='a', encoding='utf-8', maxBytes=6000000, backupCount=2)
     fmt = logging.Formatter(
-        '{asctime} {process} {filename}:{lineno} {name} {levelname:8s} {message}', style='{')
+        '{asctime} {thread} {filename}:{lineno} {name} {levelname:8s} {message}', style='{')
     fhandler.setFormatter(fmt)
     shandler = logging.StreamHandler()
     shandler.setFormatter(fmt)

@@ -1,4 +1,4 @@
 from .order import OrderServiceDep
-from .wallet import WalletServiceDep
+from .user import UserServiceDep
 from .token import TokenServiceDep
 from .product import ProductServiceDep

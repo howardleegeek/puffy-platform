@@ -21,6 +21,8 @@ class Product(BaseModel):
     image_url: Optional[str] = None
     reward_points: int = 0
     reward_referee_points: int = 0
+    limit_per_order: int = 1
+    eligible_for_user: Optional[bool] = None
 
     class Config:
         from_attributes = True

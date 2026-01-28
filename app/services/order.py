@@ -14,6 +14,7 @@ from app.db.community import Community as CommunityRepo
 import app.schemas as schemas 
 import app.models as models
 from app.services.error import *
+from app.enums import OrderStatus
 
 
 logger = logging.getLogger(__name__)
@@ -24,7 +25,6 @@ class OrderService:
     def __init__(self, 
         repo: OrderRepo, 
         product_db: ProductRepo,
-        wallet_db: WalletRepo,
         cache_db: CacheDb
     ):
         self.repository = repo
@@ -40,13 +40,13 @@ class OrderService:
         result = self.get_orders(**kwargs)
         if result:
             return result[0]
-        return None 
+        return None
 
     def create_order(self, order: schemas.Order) -> Optional[schemas.Order]:
         logger.info("create order %s", order)
         if not self.validate_order(order):
             logger.info("invalid order")
-            raise InvalidOrder(f"{order} has invalid product")
+            raise InvalidOrderError(f"{order} has invalid product")
         # verify community and nft
         if order.order_type == "community":
             if order.nft_id is None:
@@ -64,14 +64,19 @@ class OrderService:
         return schemas.Order.model_validate(order_db)
 
     def validate_order(self, order: schemas.Order) -> bool:
-        # 1 order include only 1 vape or none vape + multiple pod
-        return True
+        # Check if sum of all items' limit_per_order exceeds 1
+        total_limit = 0
+        for item in order.items:
+            product_db = self.product_db.get_product(item.product_id)
+            if product_db:
+                total_limit += product_db.limit_per_order
+        return total_limit <= 1
 
-    def verify_ownership(self, wallet_id: str, order_id: str) -> bool:
+    def verify_ownership(self, user_id: str, order_id: str) -> bool:
         order = self.get_order(id=order_id)
         if order is None:
             return False
-        return order.wallet_id == wallet_id
+        return order.user_id == user_id
 
     def get_community(self, order: schemas.Order) -> Optional[str]:
         for item in order.items:
@@ -81,12 +86,12 @@ class OrderService:
         return None 
 
     def create_payment(self, 
-        wallet_id: str,
+        user_id: str,
         order_id: str, 
         transaction_id: str):
-        if not self.verify_ownership(wallet_id, order_id):
-            logger.info("wallet %s is not the owner of order %s", wallet_id, order_id)
-            raise UnauthorizedError(f"wallet {wallet_id} is not the owner of order {order_id}")
+        if not self.verify_ownership(user_id, order_id):
+            logger.info("user %s is not the owner of order %s", user_id, order_id)
+            raise UnauthorizedError(f"user {user_id} is not the owner of order {order_id}")
         self.repository.create_payment(models.Payment(
             id=transaction_id,
             order_id = order_id,
@@ -116,15 +121,46 @@ class OrderService:
     
     def update_order_shipping_address(
         self, 
-        wallet_id: str,
+        user_id: str,
         order_id: str, 
         address: schemas.ShippingAddress):
-        if not self.verify_ownership(wallet_id, order_id):
-            logger.info("wallet %s is not the owner of order %s", wallet_id, order_id)
-            raise UnauthorizedError(f"wallet {wallet_id} is not the owner of order {order_id}")
+        if not self.verify_ownership(user_id, order_id):
+            logger.info("user %s is not the owner of order %s", user_id, order_id)
+            raise UnauthorizedError(f"user {user_id} is not the owner of order {order_id}")
         self.repository.update_order_shipping_address(
             order_id = order_id,
             address = address)
+
+    def update_order(self, order_id: str, user_id: str, **kwargs):
+        """Update order with given fields"""
+        if not self.verify_ownership(user_id, order_id):
+            logger.info("user %s is not the owner of order %s", user_id, order_id)
+            raise UnauthorizedError(f"user {user_id} is not the owner of order {order_id}")
+        self.repository.update_order(order_id, **kwargs)
+
+    def cancel_order(self, order_id: str, user_id: str):
+        """Cancel order by setting status to CANCELLED"""
+        if not self.verify_ownership(user_id, order_id):
+            logger.info("user %s is not the owner of order %s", user_id, order_id)
+            raise UnauthorizedError(f"user {user_id} is not the owner of order {order_id}")
+        self.update_order(order_id, user_id, status=OrderStatus.CANCELLED)
+
+    def validate_pass_code(self, pass_code: str) -> bool:
+        pass_code = self.repository.get_pass_code(pass_code)
+        if pass_code is None:
+            return False
+        return pass_code.current_uses < pass_code.max_uses
+
+
+    def validate_referral_code(self, referral_code: str, user_id: str) -> bool:
+        referral_code_db = self.repository.get_referral_code(referral_code)
+        if referral_code_db is None:
+            return False
+        if referral_code_db.max_uses == -1:
+            # set -1 for unlimited access
+            return True
+        return referral_code_db.current_uses < referral_code_db.max_uses
+
 
 
 def get_order_service(
@@ -138,5 +174,3 @@ def get_order_service(
 
 OrderServiceDep = Annotated[
     OrderService, Depends(get_order_service)]
-
-   

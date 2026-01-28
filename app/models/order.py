@@ -1,4 +1,5 @@
 from app.models.base import BaseTable
+from app.enums import OrderStatus, ShippingStatus, PaymentStatus, Currency, OrderType, PaymentType
 from sqlalchemy import Boolean, ForeignKey, Integer, BigInteger, String, DateTime, Enum
 from sqlalchemy.types import DECIMAL
 import datetime
@@ -46,24 +47,26 @@ class Order(BaseTable):
 
     id: Mapped[str] = mapped_column(
         String(255), primary_key=True, nullable=False)
-    wallet_id: Mapped[str] = mapped_column(
-        String(255), ForeignKey('wallets.id'), nullable=False)
-    order_type: Mapped[str] = mapped_column( # normal, nft, referred
-        String(255), nullable=False) 
+    user_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey('users.id'), nullable=False)
+    order_type: Mapped[OrderType] = mapped_column(
+        Enum(OrderType), nullable=False, default=OrderType.NORMAL)
     price: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
-    currency: Mapped[str] = mapped_column(String(255), default='USD')
+    currency: Mapped[Currency] = mapped_column(
+        Enum(Currency), default=Currency.USD)
     shipping_fee: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
-    referral_code: Mapped[str] = mapped_column(
+
+    pass_code: Mapped[str] = mapped_column(
         String(64), index=True, nullable=True) 
-    nft_id: Mapped[int] = mapped_column(Integer, ForeignKey('community_nfts.id') ,nullable=True)
-    status: Mapped[str] = mapped_column(String(30), nullable=True)
+    status: Mapped[Optional[OrderStatus]] = mapped_column(
+        Enum(OrderStatus), nullable=True)
+    payment_type: Mapped[Optional[PaymentType]] = mapped_column(
+        Enum(PaymentType), nullable=True)
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime, default=None, nullable=True)
     updated_at: Mapped[datetime.datetime] = mapped_column(
         DateTime, default=None, nullable=True)
     addr_locked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=True)
-    community_nft: Mapped["CommunityNft"] = relationship()
-    order_token: Mapped["OrderToken"] = relationship()
     items: Mapped[List["OrderItem"]] = relationship()
     shipping_address: Mapped["ShippingAddress"] = relationship(
         back_populates="order")
@@ -71,7 +74,6 @@ class Order(BaseTable):
         back_populates="order")
     shipping_track: Mapped[List["ShippingTrack"]] = relationship(
         back_populates="order")
-
 
 
 class ShippingAddress(BaseTable):
@@ -102,7 +104,8 @@ class ShippingTrack(BaseTable):
     seq: Mapped[int] = mapped_column(Integer) # 0,1,2,3
     carrier: Mapped[str] = mapped_column(String(50), nullable=True)
     tracking_no: Mapped[str] = mapped_column(String(50), nullable=True)
-    status: Mapped[str] = mapped_column(String(50), nullable=True)
+    status: Mapped[Optional[ShippingStatus]] = mapped_column(
+        Enum(ShippingStatus), nullable=True)
     comments: Mapped[str] = mapped_column(String(200), nullable=True)
     order: Mapped["Order"] = relationship(back_populates="shipping_track")
 
@@ -120,12 +123,10 @@ class Payment(BaseTable):
         String(255), nullable=True)
     value: Mapped[int] = mapped_column(BigInteger, nullable=True)
     amount = mapped_column(DECIMAL(20, 9))
-    currency = mapped_column(String(30), nullable=True)
+    currency = mapped_column(Enum(Currency), nullable=True)
     created_at = mapped_column(DateTime, index=True, nullable=True)
     transferred_at = mapped_column(DateTime, index=True, nullable=True)
     success = mapped_column(Boolean)
-    status = mapped_column(String(30), nullable=True)
+    status = mapped_column(Enum(PaymentStatus), nullable=True)
     order: Mapped["Order"] = relationship(
         back_populates="payment")
-
-

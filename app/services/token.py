@@ -7,7 +7,7 @@ import jwt
 from fastapi import Depends
 
 from app.config import SettingsDep
-from app.schemas.wallet import Wallet as WalletSchema
+from app.schemas.user import Wallet as WalletSchema
 
 
 logger = logging.getLogger(__name__)

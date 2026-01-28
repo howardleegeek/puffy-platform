@@ -18,7 +18,6 @@ from app.db.base import get_db
 logger = logging.getLogger(__name__)
 
 
-
 class Order:
 
     def __init__(self, db: Session):
@@ -89,6 +88,26 @@ class Order:
                 continue
             setattr(address_db, k, v)
         self.db.commit()
+
+    def update_order(self, order_id: str, **kwargs):
+        order_db = self.get_order(id=order_id)
+        if order_db is None:
+            raise RecordNotFoundError(f"order {order_id} not found")
+        for k, v in kwargs.items():
+            setattr(order_db, k, v)
+        self.db.commit()
+
+    def get_pass_code(self, pass_code: str) -> models.PassCode:
+        return self.db.scalars(
+            select(models.PassCode)
+                .filter_by(pass_code=pass_code)
+            ).unique().one_or_none()
+
+    def get_referral_code(self, code: str) -> models.ReferralCode:
+        return self.db.scalars(
+            select(models.ReferralCode)
+                .filter_by(referral_code=code)
+            ).unique().one_or_none()
 
 
 def get_order_repo(db: Session = Depends(get_db)):

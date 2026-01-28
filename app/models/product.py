@@ -8,6 +8,7 @@ from sqlalchemy.orm import relationship
 from typing import List, Optional, Tuple
 import hashlib
 from decimal import Decimal
+from app.enums import Chain, VmType
 
 
 class Product(BaseTable):
@@ -16,12 +17,14 @@ class Product(BaseTable):
     
     id: Mapped[str] = mapped_column(  #ubs1, puffy1, 
         String(255), primary_key=True)
+    # vape or fresh
     name: Mapped[str] = mapped_column(
         String(255), nullable=False, index=True)
     description: Mapped[str] = mapped_column(
         String(512), nullable=False, index=True)
+    # boredapeyachtclub, player2
     community: Mapped[str] = mapped_column(
-        String(255), nullable=True)
+        ForeignKey("campaigns.id"), String(255), nullable=True)
     price = mapped_column(DECIMAL(20, 2)) # cent 159.99 15999 as cent
     qty: Mapped[int] = mapped_column(Integer, nullable=False)
     sm_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
@@ -30,7 +33,20 @@ class Product(BaseTable):
     image_url: Mapped[str] = mapped_column(String(255), nullable=True)
     reward_points: Mapped[int] = mapped_column(Integer, nullable=False)
     reward_referee_points: Mapped[int] = mapped_column(Integer, nullable=False)
-    
+    limit_per_order: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class Campaign(BaseTable):
+    __tablename__ = 'campaigns'
+
+    campaign_id = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name = mapped_column(String(255), nullable=False)
+    edition = mapped_column(String(255), nullable=False)
+    requirement = mapped_column(String(255), nullable=False)
+    collection_address = mapped_column(String(255), nullable=False)
+    collection_name = mapped_column(String(255), nullable=False)
+    chain = mapped_column(Enum(Chain), nullable=False)
+    vm_type = mapped_column(Enum(VmType), nullable=False)
 
 
 class TieredReward(BaseTable):

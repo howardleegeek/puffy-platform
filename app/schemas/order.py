@@ -1,34 +1,9 @@
 from app.schemas.base import BaseModel
-from enum import Enum
+from app.enums import OrderStatus, ShippingStatus, PaymentStatus, Currency, OrderType, PaymentType
 from pydantic import Field
 from typing import List, Optional
 import decimal
 from datetime import datetime
-
-
-class OrderStatus(Enum):
-    NEW = "new"
-    PAID = "paid"
-    CONFIRMED = "confirmed"
-    EXPIRED = "expired"
-    REFUNDED = "refunded"
-    
-
-class ShippingStatus(Enum):
-    NEW = "new"
-    RENEW = "renew"
-    REQUESTED = "requested"
-    SHIPPED = "shipped"
-    DELIVERED = "delivered"
-    DENIED = "denied"
-    USER_REJECTED = "user_rejected"
-
-
-class Currency(Enum):
-    USDT = "USDT"
-    TON = "TON"
-    USD = "USD"
-    USDC = "USDC"
 
 
 class OrderToken(BaseModel):
@@ -41,6 +16,7 @@ class OrderToken(BaseModel):
     on_chain: Optional[bool] = Field(None, description="Is on-chain")
     order_id: str
 
+
 class OrderItem(BaseModel):
     order_item_id: Optional[int] = None
     order_id: Optional[str] = None
@@ -50,6 +26,7 @@ class OrderItem(BaseModel):
 
     class Config:
         from_attributes = True
+
 
 class ShippingAddress(BaseModel):
     id: str = Field(max_length=255, default=None)
@@ -74,7 +51,7 @@ class ShippingTrack(BaseModel):
     seq: int = 0
     carrier: Optional[str] = Field(max_length=50, default=None)
     tracking_no: Optional[str] = Field(max_length=50, default=None)
-    status: Optional[str] = Field(max_length=50, default=None)
+    status: Optional[ShippingStatus] = None
     comments: Optional[str] = Field(max_length=200, default=None)
 
     class Config:
@@ -88,11 +65,11 @@ class Payment(BaseModel):
     to_address: Optional[str] = None
     value: Optional[int] = None
     amount: Optional[decimal.Decimal] = None
-    currency: Optional[str] = None
+    currency: Optional[Currency] = None
     created_at: datetime
     transferred_at: datetime
     success: bool
-    status: str
+    status: Optional[PaymentStatus] = None
 
     class Config:
         from_attributes = True
@@ -100,14 +77,16 @@ class Payment(BaseModel):
 
 class Order(BaseModel):
     id: Optional[str] = Field(max_length=255, default=None)
-    wallet_id: Optional[str] = Field(max_length=255, default=None)
-    order_type: str 
+    user_id: Optional[str] = Field(max_length=255, default=None)
+    order_type: Optional[OrderType] = OrderType.NORMAL
     price: Optional[decimal.Decimal] = 0
-    currency: Optional[str] = 'USD'
+    currency: Optional[Currency] = Currency.USD
     shipping_fee: Optional[decimal.Decimal] = 0
     referral_code: Optional[str] = None
+    pass_code: Optional[str] = None
     nft_id: Optional[int] = None
-    status: Optional[str] = Field(max_length=32, default=None)
+    status: Optional[OrderStatus] = None
+    payment_type: Optional[PaymentType] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
     addr_locked: Optional[bool] = False
@@ -145,6 +124,3 @@ class Referral(BaseModel):
 
 class PromoteInfo(BaseModel):
     referrer: Optional[str] = None
-
-
-

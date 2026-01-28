@@ -1,5 +1,4 @@
 from app.models.base import BaseTable
-from app.models.community import Community
 from sqlalchemy import Boolean, ForeignKey, Integer, BigInteger, String, DateTime, Enum
 from sqlalchemy.types import DECIMAL
 import datetime
@@ -7,7 +6,6 @@ from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import relationship
 from typing import List, Optional, Tuple
-import hashlib
 from decimal import Decimal
 
 
@@ -33,34 +31,33 @@ class RewardRecord(BaseTable):
     __tablename__ = 'reward_records'
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True)
-    wallet_id: Mapped[str] = mapped_column(
-        String(255), ForeignKey("wallets.id"))
-    event: Mapped[str] = mapped_column(String(255))
-    item: Mapped[str] = mapped_column(String(255))
+    user_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey("users.id"))
+    event: Mapped[str] = mapped_column(String(255)) # could be purchase, could be referral
     points: Mapped[int] = mapped_column(Integer, nullable=False)
     usd: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime)
 
 
-class Wallet(BaseTable):
-    __tablename__ = 'wallets'
+class User(BaseTable):
+    __tablename__ = 'users'
 
     id: Mapped[str] = mapped_column(String(255), primary_key=True)
     address: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     address_hex: Mapped[str] = mapped_column(
         String(255), index=True, nullable=True)
-    ton_address: Mapped[str] = mapped_column(
-        String(255), unique=True, index=True, nullable=True)
-    ton_address_hex: Mapped[str] = mapped_column(
-        String(255), index=True, nullable=True)
     twitter:  Mapped[str] = mapped_column(
+        String(255), index=True, nullable=True)
+    email:  Mapped[str] = mapped_column(
         String(255), index=True, nullable=True)
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime)
     updated_at: Mapped[datetime.datetime] = mapped_column(
         DateTime, nullable=True)
     balance: Mapped["Balance"] = relationship()
     records: Mapped[List["RewardRecord"]] = relationship()
-    referral: Mapped["Referral"] = relationship()
+    referral_code: Mapped["ReferralCode"] = relationship()
+    pass_code: Mapped["PassCode"] = relationship()
+    promote_nfts: Mapped[List["PromoteNft"]] = relationship()
 
     def get_level(self) -> int:
         return self.balance.get_level()
@@ -109,7 +106,7 @@ class Wallet(BaseTable):
         event_time = datetime.datetime.now() if created_at is None else created_at
         self.balance.updated_at = event_time
         return RewardRecord(
-            wallet_id=self.id,
+            user_id=self.id,
             item=item,
             created_at=event_time,
             points=oys,
@@ -121,7 +118,7 @@ class Balance(BaseTable):
     __tablename__ = 'balances'
 
     id: Mapped[str] = mapped_column(
-        ForeignKey("wallets.id"), primary_key=True)
+        ForeignKey("users.id"), primary_key=True)
     referrals = mapped_column(Integer, nullable=False)
     indirect_referrals = mapped_column(Integer, nullable=False)
     points = mapped_column(Integer, nullable=False)
@@ -142,44 +139,78 @@ class Balance(BaseTable):
             return 0
 
 
-class CommunityNft(BaseTable):
+class PromoteNft(BaseTable):
     # user uses community nfts to get a discount
-    __tablename__ = 'community_nfts'
+    __tablename__ = 'promote_nfts'
 
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey("users.id"),
+        primary_key=True, nullable=True)
     nft_address: Mapped[str] = mapped_column(
         String(255), index=True, nullable=False)
-    community_id: Mapped[int] = mapped_column(
-        ForeignKey("communities.id"))
-    wallet_id: Mapped[str] = mapped_column(
-        ForeignKey("wallets.id"))
-    used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    meta_name: Mapped[str] = mapped_column(String(255), nullable=True)
-    meta_image: Mapped[str] = mapped_column(String(255), nullable=True)
-    meta_content_url: Mapped[str] = mapped_column(String(255), nullable=True)
-    meta_description: Mapped[str] = mapped_column(String(255), nullable=True)
-    community = relationship("Community", back_populates="nfts")
+    campaign_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("communities.id"), nullable=False)
+    product_id: Mapped[Optional[str]] = mapped_column(
+        String(255), ForeignKey("products.id"), nullable=True)
 
 
-class Referral(BaseTable):
+class ReferralCode(BaseTable):
 
-    __tablename__ = "referrals"
+    __tablename__ = "referral_codes"
 
-    wallet_id: Mapped[str] = mapped_column(
-        String(255), ForeignKey("wallets.id"),
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey("users.id"),
         primary_key=True, nullable=True)
     referral_code: Mapped[str] = mapped_column(
         String(255), index=True, nullable=False)
+    max_uses = mapped_column(Integer, nullable=False)
+    current_uses = mapped_column(Integer, nullable=False)
 
 
-class ReferralRelationship(BaseTable):
-    __tablename__ = 'referral_relationships'
+class PassCode(BaseTable):
+
+    __tablename__ = "pass_codes"
 
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, autoincrement=True)
-    referee: Mapped[str] = mapped_column(
-        String(255), ForeignKey("wallets.id"), nullable=False)
-    referrer: Mapped[str] = mapped_column(
-        String(255), ForeignKey("wallets.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey("users.id"), nullable=True)
+    pass_code: Mapped[str] = mapped_column(
+        String(255), index=True, nullable=False)
+    max_uses = mapped_column(Integer, nullable=False)
+    current_uses = mapped_column(Integer, nullable=False)
+
+
+class ReferralCodeUsage(BaseTable):
+    __tablename__ = 'referral_code_usage'
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=True)
+    code_owner_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey("users.id"), nullable=False)
+    code_user_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey("users.id"), nullable=False)
+    order_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey("orders.id"), nullable=False
+    )
+    used_at: Mapped[datetime.datetime] = mapped_column(DateTime)
+
+
+class PassCodeUsage(BaseTable):
+    __tablename__ = 'pass_code_usages'
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=True)
+    code_owner_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey("users.id"), nullable=False)
+    code_user_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey("users.id"), nullable=False)
+    order_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey("orders.id"), nullable=False
+    )
+    used_at: Mapped[datetime.datetime] = mapped_column(DateTime)
 

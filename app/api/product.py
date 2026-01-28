@@ -1,17 +1,9 @@
-from enum import Enum
-from typing import Union, Optional, List
+from typing import List
 import logging
-import json
-import asyncio
 
-from typing_extensions import Annotated
-from contextlib import contextmanager
 from fastapi import APIRouter
-from fastapi import FastAPI, Depends, Request, HTTPException, WebSocket
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
-from app.error import UserError, ServerError
-from app.utils import SuccessResp, SettingsDep, TgServiceDep, SolDep, TonDep
+from app.error import ServerError
 from app.plib import *
 from app.ext_service import *
 from app.services import * 
@@ -20,8 +12,8 @@ from app.db import *
 
 
 router = APIRouter(
-    prefix="/info",
-    tags=["Info"]
+    prefix="/product",
+    tags=["Product"]
 )
 
 
