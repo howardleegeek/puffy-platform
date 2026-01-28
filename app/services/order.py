@@ -1,9 +1,6 @@
-import datetime
-import logging 
-import decimal
-from typing import List, Optional
-from typing_extensions import Annotated
+from typing import Optional, List
 from fastapi import Depends
+from sqlalchemy.orm import Session
 
 from app.db import *
 from app.db.cache import CacheDb
@@ -21,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 
 class OrderService:
+    def __init__(self, db: Session = Depends(get_db)):
+        self.db = db
 
     def __init__(self, 
         repo: OrderRepo, 
@@ -32,9 +31,17 @@ class OrderService:
         self.wallet_db = wallet_db
         self.cache_db = cache_db
 
-    def get_orders(self, **kwargs) -> List[schemas.Order]:
-        order_db = self.repository.get_orders(**kwargs)
-        return [schemas.Order.model_validate(o) for o in order_db]
+    def get_product(self, product_id: int) -> dict:
+        try:
+            product = get_product(self.db, product_id)
+            return {
+                "id": product.id,
+                "name": product.name,
+                "price": float(product.price),
+                "description": product.description
+            }
+        except Exception as e:
+            raise NotFoundError(f"Product not found: {str(e)}")
 
     def get_order(self, **kwargs) -> Optional[schemas.Order]:
         result = self.get_orders(**kwargs)
@@ -78,12 +85,23 @@ class OrderService:
             return False
         return order.user_id == user_id
 
-    def get_community(self, order: schemas.Order) -> Optional[str]:
-        for item in order.items:
-            product_db = self.product_db.get_product(item.product_id)
-            if product_db and product_db.community:
-                return product_db.community
-        return None 
+    def create_payment(self, payment: PaymentCreate) -> dict:
+        try:
+            # Verify order exists
+            get_order(self.db, payment.order_id)
+            
+            db_payment = create_payment(self.db, payment)
+            return {
+                "id": db_payment.id,
+                "order_id": db_payment.order_id,
+                "user_id": db_payment.user_id,
+                "transaction_id": db_payment.transaction_id,
+                "amount": float(db_payment.amount),
+                "status": db_payment.status,
+                "created_at": db_payment.created_at
+            }
+        except Exception as e:
+            raise BadRequestError(f"Failed to create payment: {str(e)}")
 
     def create_payment(self, 
         user_id: str,

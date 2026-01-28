@@ -19,24 +19,23 @@ class Token:
         self.secret = secret
         self.exp = exp
 
-    def gen_token(self, wallet: WalletSchema) -> str:
+    def gen_token(self, user: UserSchema) -> str:
         payload = {
-            "id": wallet.id,
-            "address": wallet.address,
+            "id": user.id,
             "exp": int(time.time() + self.exp),
         }
         return jwt.encode(payload, self.secret, algorithm="HS256")
 
-    def parse_token(self, token: Optional[str]) -> Optional[WalletSchema]:
+    def parse_token(self, token: Optional[str]) -> Optional[UserSchema]:
         if token is None:
-            logger.info("wallet token is None, skip parsing")
+            logger.info("token is None, skip parsing")
             return None
         try:
             # in case token is "Bearer token"
             if " " in token:
                 token = token.split(" ")[1]
             payload = jwt.decode(token, self.secret, algorithms=["HS256"])
-            return WalletSchema(
+            return UserSchema(
                 id=payload.get("id"),
                 address=payload.get("address")
             )

@@ -4,7 +4,10 @@ from pydantic import Field
 from typing import List, Optional
 import decimal
 from datetime import datetime
+from enum import Enum
+from typing import Optional, List
 
+from pydantic import BaseModel, Field
 
 class OrderToken(BaseModel):
     # the token for purchasing product/item
@@ -25,7 +28,7 @@ class OrderItem(BaseModel):
     qty: int
 
     class Config:
-        from_attributes = True
+        orm_mode = True
 
 
 class ShippingAddress(BaseModel):
@@ -44,6 +47,8 @@ class ShippingAddress(BaseModel):
     class Config:
         from_attributes = True
 
+class OrderCreate(OrderBase):
+    pass
 
 class ShippingTrack(BaseModel):
     id: str = Field(max_length=255, default=None)
@@ -72,8 +77,14 @@ class Payment(BaseModel):
     status: Optional[PaymentStatus] = None
 
     class Config:
-        from_attributes = True
+        orm_mode = True
 
+class PaymentBase(BaseSchema):
+    user_id: int
+    order_id: int
+    transaction_id: str = Field(..., max_length=255)
+    amount: float = Field(..., gt=0)
+    status: PaymentStatus = PaymentStatus.PENDING
 
 class Order(BaseModel):
     id: Optional[str] = Field(max_length=255, default=None)
@@ -96,6 +107,11 @@ class Order(BaseModel):
     shipping_address: Optional[ShippingAddress] = None
     shipping_track: Optional[List[ShippingTrack]] = []
 
+class Payment(PaymentBase):
+    id: int
+    created_at: datetime
+    updated_at: Optional[datetime]
+    order: Order
 
     class Config:
         from_attributes = True

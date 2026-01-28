@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from app.error import UserError, ServerError
 from app.utils import SuccessResp, SettingsDep, SolDep
 from app.plib import *
+
 from app.ext_service import *
 from app.services import * 
 import app.schemas as schemas
@@ -38,6 +39,28 @@ class UserVerify(BaseModel):
     session_id: str
     address: str
     signature: str
+
+
+security = HTTPBearer()
+
+
+def get_user(
+    token: Annotated[HTTPAuthorizationCredentials, Depends(security)],
+    token_service: TokenServiceDep
+) -> schemas.User:
+    user_data = token_service.parse_token(token.credentials)
+    if user_data is None:
+        raise HTTPException(
+            status_code=401, detail="Missing authentication credentials")
+    return user_data
+
+
+UserAuthDep = Annotated[schemas.User, Depends(get_user)]
+
+
+class TwitterOauth(BaseModel):
+    auth_code: str
+    redirect_url: str
 
 
 class TokenResp(BaseModel):
