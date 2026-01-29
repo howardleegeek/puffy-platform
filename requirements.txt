@@ -11,11 +11,10 @@ pytonconnect
 redis
 sendgrid
 pytoniq-core
-stripe
 pycountry
-strenum
-schedule
-websockets
 base58
 PyYAML>=6.0
-
+solana
+spl-token
+tonsdk
+toml

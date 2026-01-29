@@ -12,6 +12,7 @@ from app.services import *
 import app.schemas as schemas
 from app.db import *
 from app.dependencies import UserAuthDep
+from app.db import CacheDbDep
 
 
 router = APIRouter(

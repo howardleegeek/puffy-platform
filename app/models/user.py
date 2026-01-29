@@ -9,22 +9,6 @@ from typing import List, Optional, Tuple
 from decimal import Decimal
 
 
-class Event(Enum):
-
-    REFEREE = "referee"
-    REFERRAL = "referral"
-    INDIRECT_REFERRAL = "indirect_referral"
-    PURCHASE = "purchase"
-    PROMOTE_REFERRAL = "promote_referral"
-    PROMOTE_REFEREE = "promote_referee"
-    TWITTER_AUTH = "twitter_auth"
-    TWITTER_FOLLOW_PUFFY = "twitter_follow_puffy"
-    TWITTER_FOLLOW_SOON = "twitter_follow_soon"
-    TWITTER_RETWEET = "twitter_retweet"
-    TG_AUTH = "tg_auth"
-    TG_JOIN_GROUP = "tg_join_group"
-    DISCORD_JOIN_PUFFY = "discord_join_puffy"
-    DISCORD_JOIN_SOON = "discord_join_soon"
 
 
 class RewardRecord(BaseTable):
@@ -151,7 +135,7 @@ class PromoteNft(BaseTable):
     nft_address: Mapped[str] = mapped_column(
         String(255), index=True, nullable=False)
     campaign_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("communities.id"), nullable=False)
+        Integer, ForeignKey("campaigns.id"), nullable=False)
     product_id: Mapped[Optional[str]] = mapped_column(
         String(255), ForeignKey("products.id"), nullable=True)
 

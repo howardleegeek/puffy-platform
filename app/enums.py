@@ -62,6 +62,24 @@ class PaymentType(str, Enum):
     NFT_ELIGIBLE = "nft_eligible"
 
 
+class ProductType(str, Enum):
+    """Product type enumeration"""
+    VAPE = "vape"
+    FRESH = "fresh"
+    OTHER = "other"
+
+
+# Countries/regions where vape products are restricted
+RESTRICTED_VAPE_AREAS = [
+    "US",  # United States - FDA regulations
+    "CA",  # Canada
+    "AU",  # Australia
+    "JP",  # Japan
+    "SG",  # Singapore
+    "HK",  # Hong Kong
+]
+
+
 # Additional enums that might be useful
 class ShippingCarrier(str, Enum):
     """Shipping carrier enumeration"""
@@ -84,4 +102,21 @@ class VmType(str, Enum):
     SVM = "svm"
     EVM = "evm"
     TVM = "tvm"
-    
+
+
+class Event(str, Enum):
+
+    REFEREE = "referee"
+    REFERRAL = "referral"
+    INDIRECT_REFERRAL = "indirect_referral"
+    PURCHASE = "purchase"
+    PROMOTE_REFERRAL = "promote_referral"
+    PROMOTE_REFEREE = "promote_referee"
+    TWITTER_AUTH = "twitter_auth"
+    TWITTER_FOLLOW_PUFFY = "twitter_follow_puffy"
+    TWITTER_FOLLOW_SOON = "twitter_follow_soon"
+    TWITTER_RETWEET = "twitter_retweet"
+    TG_AUTH = "tg_auth"
+    TG_JOIN_GROUP = "tg_join_group"
+    DISCORD_JOIN_PUFFY = "discord_join_puffy"
+    DISCORD_JOIN_SOON = "discord_join_soon"

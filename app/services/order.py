@@ -1,47 +1,36 @@
 from typing import Optional, List
 from fastapi import Depends
 from sqlalchemy.orm import Session
+import datetime
+import decimal
 
 from app.db import *
 from app.db.cache import CacheDb
-from app.db.order import Order as OrderRepo
-from app.db.product import Product as ProductRepo
-from app.db.wallet import Wallet as WalletRepo
-from app.db.community import Community as CommunityRepo
-import app.schemas as schemas 
+from app.db.order import OrderRepo
+from app.db.product import ProductRepo
+from app.db.user import Wallet as UserRepo
+import app.schemas as schemas
 import app.models as models
 from app.services.error import *
-from app.enums import OrderStatus
+from app.enums import OrderStatus, ProductType
 
 
 logger = logging.getLogger(__name__)
 
 
 class OrderService:
-    def __init__(self, db: Session = Depends(get_db)):
-        self.db = db
-
-    def __init__(self, 
-        repo: OrderRepo, 
+    def __init__(self,
+        repo: OrderRepo,
         product_db: ProductRepo,
-        cache_db: CacheDb
+        user_db: UserRepo
     ):
         self.repository = repo
         self.product_db = product_db
-        self.wallet_db = wallet_db
-        self.cache_db = cache_db
+        self.user_db = user_db
 
-    def get_product(self, product_id: int) -> dict:
-        try:
-            product = get_product(self.db, product_id)
-            return {
-                "id": product.id,
-                "name": product.name,
-                "price": float(product.price),
-                "description": product.description
-            }
-        except Exception as e:
-            raise NotFoundError(f"Product not found: {str(e)}")
+    def get_orders(self, **kwargs) -> List[schemas.Order]:
+        orders = self.repository.get_orders(**kwargs)
+        return [schemas.Order.model_validate(o) for o in orders]
 
     def get_order(self, **kwargs) -> Optional[schemas.Order]:
         result = self.get_orders(**kwargs)
@@ -54,30 +43,65 @@ class OrderService:
         if not self.validate_order(order):
             logger.info("invalid order")
             raise InvalidOrderError(f"{order} has invalid product")
-        # verify community and nft
-        if order.order_type == "community":
-            if order.nft_id is None:
-                raise InvalidNFTError(f"community nft {order.nft_id} not found")
-            community_nft = self.wallet_db.get_community_nft(id=order.nft_id)
-            if community_nft is None:
-                raise InvalidNFTError(f"community nft {order.nft_id} not found")
-            if community_nft.used:
-                raise InvalidNFTError(f"community nft {order.nft_id} has been used")
-            community = self.get_community(order)
-            if community_nft.community.name != community:
-                raise InvalidNFTError(f"community nft {order.nft_id} not in community {community}")
+
+        # Get user and check eligible products
+        user = self.user_db.get_user(id=order.user_id)
+        if not user:
+            logger.info("user not found %s", order.user_id)
+            raise InvalidOrderError(f"User not found: {order.user_id}")
+
+        # Get all products first
+        all_products = []
+        for item in order.items:
+            product_db = self.product_db.get_product(item.product_id)
+            if product_db:
+                all_products.append(schemas.Product.model_validate(product_db))
+
+        # Get eligible products for this user
+        eligible_products = self.user_db.get_eligible_products(
+            user_id=order.user_id,
+            products=all_products
+        )
+        eligible_product_ids = {p.id for p in eligible_products}
+
+        # Set price to 0 for eligible products
+        for item in order.items:
+            if item.product_id in eligible_product_ids:
+                item.price = decimal.Decimal(0)
+
         order.price = self._get_order_price(order)
         order_db = self.repository.create_order(order)
         return schemas.Order.model_validate(order_db)
 
+
+
     def validate_order(self, order: schemas.Order) -> bool:
-        # Check if sum of all items' limit_per_order exceeds 1
+        # Step 1: Check if sum of all items' limit_per_order exceeds 1
         total_limit = 0
         for item in order.items:
             product_db = self.product_db.get_product(item.product_id)
             if product_db:
                 total_limit += product_db.limit_per_order
-        return total_limit <= 1
+
+        if total_limit > 1:
+            return False
+
+        # Step 2: Check if any product is VAPE type
+        for item in order.items:
+            product_db = self.product_db.get_product(item.product_id)
+            if product_db and product_db.product_type == ProductType.VAPE:
+                # Step 3: If VAPE, check if shipping_address.country is in restricted areas
+                if not order.shipping_address:
+                    logger.warning("VAPE product requires shipping address")
+                    return False
+
+                country = order.shipping_address.country
+                restricted_area = self.product_db.get_restricted_area(product_db.product_type, country)
+                if restricted_area:
+                    logger.warning(f"VAPE product cannot be shipped to restricted country: {country}")
+                    return False
+
+        return True
 
     def verify_ownership(self, user_id: str, order_id: str) -> bool:
         order = self.get_order(id=order_id)
@@ -85,37 +109,21 @@ class OrderService:
             return False
         return order.user_id == user_id
 
-    def create_payment(self, payment: PaymentCreate) -> dict:
-        try:
-            # Verify order exists
-            get_order(self.db, payment.order_id)
-            
-            db_payment = create_payment(self.db, payment)
-            return {
-                "id": db_payment.id,
-                "order_id": db_payment.order_id,
-                "user_id": db_payment.user_id,
-                "transaction_id": db_payment.transaction_id,
-                "amount": float(db_payment.amount),
-                "status": db_payment.status,
-                "created_at": db_payment.created_at
-            }
-        except Exception as e:
-            raise BadRequestError(f"Failed to create payment: {str(e)}")
-
-    def create_payment(self, 
+    def create_payment(self,
         user_id: str,
-        order_id: str, 
+        order_id: str,
         transaction_id: str):
         if not self.verify_ownership(user_id, order_id):
             logger.info("user %s is not the owner of order %s", user_id, order_id)
             raise UnauthorizedError(f"user {user_id} is not the owner of order {order_id}")
-        self.repository.create_payment(models.Payment(
-            id=transaction_id,
-            order_id = order_id,
-            status="new",
-            created_at=datetime.datetime.now(),
-            success=0))
+        payment_create = schemas.PaymentCreate(
+            user_id=int(user_id),
+            order_id=order_id,
+            transaction_id=transaction_id,
+            amount=0,
+            status="pending"
+        )
+        self.repository.create_payment(payment_create)
 
     def _get_order_price(self, order: schemas.Order) -> decimal.Decimal:
         total_price = 0

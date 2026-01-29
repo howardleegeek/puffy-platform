@@ -8,14 +8,14 @@ from sqlalchemy.orm import relationship
 from typing import List, Optional, Tuple
 import hashlib
 from decimal import Decimal
-from app.enums import Chain, VmType
+from app.enums import Chain, VmType, ProductType
 
 
 class Product(BaseTable):
 
     __tablename__ = 'products'
-    
-    id: Mapped[str] = mapped_column(  #ubs1, puffy1, 
+
+    id: Mapped[str] = mapped_column(  #ubs1, puffy1,
         String(255), primary_key=True)
     # vape or fresh
     name: Mapped[str] = mapped_column(
@@ -23,10 +23,11 @@ class Product(BaseTable):
     description: Mapped[str] = mapped_column(
         String(512), nullable=False, index=True)
     # boredapeyachtclub, player2
-    community: Mapped[str] = mapped_column(
+    campaign_id: Mapped[str] = mapped_column(
         ForeignKey("campaigns.id"), String(255), nullable=True)
     price = mapped_column(DECIMAL(20, 2)) # cent 159.99 15999 as cent
     qty: Mapped[int] = mapped_column(Integer, nullable=False)
+    product_type: Mapped[ProductType] = mapped_column(Enum(ProductType), nullable=False, default=ProductType.OTHER)
     sm_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
     md_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
     lg_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
@@ -34,12 +35,13 @@ class Product(BaseTable):
     reward_points: Mapped[int] = mapped_column(Integer, nullable=False)
     reward_referee_points: Mapped[int] = mapped_column(Integer, nullable=False)
     limit_per_order: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    
 
 
 class Campaign(BaseTable):
     __tablename__ = 'campaigns'
 
-    campaign_id = mapped_column(Integer, primary_key=True, autoincrement=True)
+    id = mapped_column(Integer, primary_key=True, autoincrement=True)
     name = mapped_column(String(255), nullable=False)
     edition = mapped_column(String(255), nullable=False)
     requirement = mapped_column(String(255), nullable=False)
@@ -59,3 +61,17 @@ class TieredReward(BaseTable):
     hierarchy_level: Mapped[int] = mapped_column(Integer, nullable=False)
     usd_pct: Mapped[Decimal] = mapped_column(DECIMAL(20, 2), nullable=False)
     points: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class RestrictedArea(BaseTable):
+
+    __tablename__ = 'restricted_areas'
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=True)
+    product_type: Mapped[ProductType] = mapped_column(
+        Enum(ProductType), nullable=False
+    )
+    country_code: Mapped[str] = mapped_column(
+        String(255), nullable=False
+    )
