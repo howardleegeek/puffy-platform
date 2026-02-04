@@ -1,9 +1,9 @@
-<<<<<<< HEAD
 from app.schemas.base import BaseModel
+from app.enums import NftStatus, Currency, Chain
 from enum import Enum
 from pydantic import Field
 from typing import List, Optional
-import decimal
+from decimal import Decimal
 from datetime import datetime
 
 
@@ -31,7 +31,7 @@ class RewardRecord(BaseModel):
     event: str
     item: Optional[str] = None
     points: int = 0
-    usd: decimal.Decimal = 0
+    usd: Decimal = 0
     created_at: Optional[datetime] = None
     
     class Config:
@@ -43,8 +43,8 @@ class Balance(BaseModel):
     referrals: int = 0
     indirect_referrals: int = 0
     points: int = 0
-    usd: decimal.Decimal = 0
-    total_usd: decimal.Decimal = 0
+    usd: Decimal = 0
+    total_usd: Decimal = 0
     updated_at: Optional[datetime] = None
 
     class Config:
@@ -105,6 +105,29 @@ class PassCodeUsage(BaseModel):
         from_attributes = True
 
 
+class Nft(BaseModel):
+    id: Optional[int] = None
+    order_id: str
+    user_id: str
+    name: str
+    symbol: str
+    seq: int
+    token_address: Optional[str] = None
+    collection_address: Optional[str] = None
+    meta_url: Optional[str] = None
+    image_url: Optional[str] = None
+    video_url: Optional[str] = None
+    on_chain_image_url: Optional[str] = None
+    minted_times: Optional[int] = None
+    created_at: Optional[datetime] = None
+    status: NftStatus = NftStatus.NEW
+    minted_at: Optional[datetime] = None
+    campaign_id: int
+
+    class Config:
+        from_attributes = True
+
+
 class User(BaseModel):
     id: Optional[str] = Field(max_length=255)
     address: str = Field(max_length=255)
@@ -118,6 +141,7 @@ class User(BaseModel):
     referral_code: Optional[ReferralCode] = None
     pass_code: Optional[PassCode] = None
     promote_nfts: Optional[List[PromoteNft]] = []
+    nfts: Optional[List[Nft]] = []
 
     class Config:
         from_attributes = True
@@ -129,7 +153,7 @@ class TieredReward(BaseModel):
     item: str 
     user_level: int 
     hierarchy_level: int 
-    usd_pct: decimal.Decimal 
+    usd_pct: Decimal 
     points: int
 
 
@@ -142,64 +166,34 @@ class UserBrief(BaseModel):
     points: int
 
 
-class Passcode(BaseModel):
+class NftCollectionMeta(BaseModel):
     id: Optional[int] = None
-    owner_address: str
-    pass_code: str
-    max_uses: int
-    current_uses: int
-    product_id: Optional[str] = None
-
-    class Config:
-        from_attributes = True
-=======
-from datetime import datetime
-from decimal import Decimal
-from typing import List, Optional
-from app.schemas.base import BaseModel
-from app.models.enums import UserType
-from app.schemas.nft import RewardNft
+    name: Optional[str] = None
+    symbol: Optional[str] = None
+    description: Optional[str] = None
+    chain: Chain
+    collection_id: Optional[str] = None
+    merkletree_id: Optional[str] = None
+    image_url: Optional[str] = None
+    collection_image_url: Optional[str] = None
+    video_url: Optional[str] = None
+    on_chain_image_url: Optional[str] = None
+    gas_fee: Decimal
+    gas_currency: Currency
 
 
-class Balance(BaseModel):
+class NftInfo(BaseModel):
     id: str
-    pearls: int
-    score: int
+    name: str 
+    nft_collection_meta_id: int
+    owner: str
+    meta_url: Optional[str] = None
+    status: Optional[NftStatus] = None 
+    minted_times: Optional[int] = None
+    created_at: Optional[datetime] = None 
+    minted_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
-
-
-class RewardRecord(BaseModel):
-    id: int
-    user_id: str
-    event: str
-    score: int
-    created_at: datetime
-
-
-class User(BaseModel):
-    id: Optional[str] = None
-    twitter_id: Optional[str] = None
-    twitter_name: Optional[str] = None
-    twitter_username: Optional[str] = None
-    twitter_icon_url: Optional[str] = None
-    ton_address: Optional[str] = None
-    ton_address_hex: Optional[str] = None
-    sol_address: Optional[str] = None
-    user_type: Optional[UserType] = UserType.NOMAD
-    created_at: Optional[datetime] = None
-    balance: Optional[Balance] = None
-    reward_nfts: Optional[List[RewardNft]] = None
-    reward_records: Optional[List[RewardRecord]] = None
-
-
-class UphoneOwner(BaseModel):
-    id: str
-    ton_address_hex: str
-    ton_address_b64: str
-    twitter: Optional[str] = None
-    founder_token: int
-    friend_token: int
-    upoints: int
+    token_address: Optional[str] = None
 
 
 class TwitterOauthResult(BaseModel):
@@ -208,5 +202,3 @@ class TwitterOauthResult(BaseModel):
     user_name: str
     user_icon_url: Optional[str] = None
 
-
->>>>>>> a650a4299fffc787ccadb1db851cf7c3328a676f

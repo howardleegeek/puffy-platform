@@ -20,7 +20,7 @@ router = APIRouter(
 logger = logging.getLogger(__name__)
 
 
-@router.get("/products")
+@router.get("/")
 def get_products(product_service: ProductServiceDep) -> List[schemas.Product]:
     try:
         return product_service.get_products()

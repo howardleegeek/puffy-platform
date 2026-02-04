@@ -120,3 +120,9 @@ class Event(str, Enum):
     TG_JOIN_GROUP = "tg_join_group"
     DISCORD_JOIN_PUFFY = "discord_join_puffy"
     DISCORD_JOIN_SOON = "discord_join_soon"
+
+
+class NftStatus(str, Enum):
+    NEW = "new"
+    MINTED = "minted"
+    MINT_FAILED = "mint_failed"

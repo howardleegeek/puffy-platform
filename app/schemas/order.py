@@ -2,12 +2,13 @@ from app.schemas.base import BaseModel
 from app.enums import OrderStatus, ShippingStatus, PaymentStatus, Currency, OrderType, PaymentType
 from pydantic import Field
 from typing import List, Optional
-import decimal
+from decimal import Decimal
 from datetime import datetime
 from enum import Enum
 from typing import Optional, List
 
 from pydantic import BaseModel, Field
+
 
 class OrderToken(BaseModel):
     # the token for purchasing product/item
@@ -24,7 +25,7 @@ class OrderItem(BaseModel):
     order_item_id: Optional[int] = None
     order_id: Optional[str] = None
     product_id: str 
-    price: decimal.Decimal = 0.0
+    price: Decimal = 0.0
     qty: int
 
     class Config:
@@ -47,8 +48,6 @@ class ShippingAddress(BaseModel):
     class Config:
         from_attributes = True
 
-class OrderCreate(OrderBase):
-    pass
 
 class ShippingTrack(BaseModel):
     id: str = Field(max_length=255, default=None)
@@ -69,7 +68,7 @@ class Payment(BaseModel):
     from_address: Optional[str] = None
     to_address: Optional[str] = None
     value: Optional[int] = None
-    amount: Optional[decimal.Decimal] = None
+    amount: Optional[Decimal] = None
     currency: Optional[Currency] = None
     created_at: datetime
     transferred_at: datetime
@@ -79,7 +78,7 @@ class Payment(BaseModel):
     class Config:
         orm_mode = True
 
-class PaymentBase(BaseSchema):
+class PaymentBase(BaseModel):
     user_id: int
     order_id: int
     transaction_id: str = Field(..., max_length=255)
@@ -90,9 +89,9 @@ class Order(BaseModel):
     id: Optional[str] = Field(max_length=255, default=None)
     user_id: Optional[str] = Field(max_length=255, default=None)
     order_type: Optional[OrderType] = OrderType.NORMAL
-    price: Optional[decimal.Decimal] = 0
+    price: Optional[int] = 0
     currency: Optional[Currency] = Currency.USD
-    shipping_fee: Optional[decimal.Decimal] = 0
+    shipping_fee: Optional[int] = 0
     referral_code: Optional[str] = None
     pass_code: Optional[str] = None
     nft_id: Optional[int] = None
@@ -107,21 +106,12 @@ class Order(BaseModel):
     shipping_address: Optional[ShippingAddress] = None
     shipping_track: Optional[List[ShippingTrack]] = []
 
-class Payment(PaymentBase):
-    id: int
-    created_at: datetime
-    updated_at: Optional[datetime]
-    order: Order
-
-    class Config:
-        from_attributes = True
-
 
 class TieredReward(BaseModel):
     item: str
     user_level: int
     hierarchy_level: int
-    usd: Optional[decimal.Decimal] = 0
+    usd: Optional[Decimal] = 0
     upoints: int
 
     class Config:

@@ -7,7 +7,7 @@ import jwt
 from fastapi import Depends
 
 from app.config import SettingsDep
-from app.schemas.user import Wallet as WalletSchema
+from app.schemas.user import User 
 
 
 logger = logging.getLogger(__name__)
@@ -19,14 +19,15 @@ class Token:
         self.secret = secret
         self.exp = exp
 
-    def gen_token(self, user: UserSchema) -> str:
+    def gen_token(self, user: User) -> str:
         payload = {
             "id": user.id,
+            "address": user.address,
             "exp": int(time.time() + self.exp),
         }
         return jwt.encode(payload, self.secret, algorithm="HS256")
 
-    def parse_token(self, token: Optional[str]) -> Optional[UserSchema]:
+    def parse_token(self, token: Optional[str]) -> Optional[User]:
         if token is None:
             logger.info("token is None, skip parsing")
             return None
@@ -35,7 +36,7 @@ class Token:
             if " " in token:
                 token = token.split(" ")[1]
             payload = jwt.decode(token, self.secret, algorithms=["HS256"])
-            return UserSchema(
+            return User(
                 id=payload.get("id"),
                 address=payload.get("address")
             )

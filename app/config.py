@@ -20,22 +20,20 @@ class Settings(BaseSettings):
     # # jwt secret
     secret: str
     id_exp: int
-    ton_api_key: str
-    ton_api_url: str
     sender_account: str
     sender_key: str
     twitter_id: str
     twitter_secret: str
     twitter_redirect_url: str
     twitter_api_token: str
-    sol_key: str
+    sol_wallet: str
     mixpay_id: str
     mixpay_settle_asset: str
     mint_url: str
     mint_key: str
     sol_api_url: str
     nft_api_url: str
-    nft_api_token: str 
+    nft_api_key: str 
 
     model_config = SettingsConfigDict(env_file=".env")
 

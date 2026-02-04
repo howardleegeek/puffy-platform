@@ -5,10 +5,11 @@ from fastapi import Depends
 
 from app.models.order import Order, Payment, ShippingAddress
 from app.models.user import PassCode, ReferralCode
-from app.schemas.order import Order, ShippingAddress as ShippingAddressSchema, PaymentCreate, PaymentStatus
-from app.db.err import EntityDoesNotExist
+from app.schemas.order import Order, ShippingAddress as ShippingAddressSchema
+from app.db.err import RecordNotFoundError
 from app.db.base import get_db
 from sqlalchemy.orm import joinedload
+from app.enums import PaymentStatus
 
 
 class OrderRepo:
@@ -37,7 +38,7 @@ class OrderRepo:
             .limit(limit)\
             .all()
 
-    def create_order(self, order: Order) -> Order:
+    def create_order(self, order: Order, pass_code_usage_incremented: bool = False) -> Order:
         db_order = Order(
             id=order.id,
             user_id=order.user_id,
@@ -56,11 +57,19 @@ class OrderRepo:
         self.db.commit()
         self.db.refresh(db_order)
 
+        # Increment passcode usage if provided
+        if order.pass_code:
+            from app.models.user import PassCode
+            passcode_db = self.db.query(PassCode).filter(PassCode.pass_code == order.pass_code).first()
+            if passcode_db and not pass_code_usage_incremented:
+                passcode_db.current_uses = passcode_db.current_uses + 1
+                self.db.commit()
+
         # Create order items
         if order.items:
             for item in order.items:
-                from app.models.order import OrderItem, Product
-                from app.models.product import Product as ProductModel
+                from app.models.order import OrderItem
+                from app.models.product import Product
                 order_item = OrderItem(
                     order_id=db_order.id,
                     product_id=item.product_id,
@@ -93,7 +102,7 @@ class OrderRepo:
     def update_order(self, order_id: str, **kwargs) -> Order:
         order = self.get_order(order_id)
         if not order:
-            raise EntityDoesNotExist(f"Order with id {order_id} does not exist")
+            raise RecordNotFoundError(f"Order with id {order_id} does not exist")
 
         for key, value in kwargs.items():
             if hasattr(order, key):
@@ -106,7 +115,7 @@ class OrderRepo:
     def update_order_shipping_address(self, order_id: str, address: ShippingAddressSchema) -> Order:
         order = self.get_order(order_id)
         if not order:
-            raise EntityDoesNotExist(f"Order with id {order_id} does not exist")
+            raise RecordNotFoundError(f"Order with id {order_id} does not exist")
 
         # Update existing shipping address or create new one
         shipping_addr = self.db.query(ShippingAddress)\
@@ -144,7 +153,7 @@ class OrderRepo:
         self.db.refresh(order)
         return order
 
-    def create_payment(self, payment: PaymentCreate) -> Payment:
+    def create_payment(self, payment: Payment) -> Payment:
         db_payment = Payment(
             user_id=payment.user_id,
             order_id=payment.order_id,
@@ -160,7 +169,7 @@ class OrderRepo:
     def update_payment_status(self, payment_id: str, status: PaymentStatus) -> Payment:
         payment = self.db.query(Payment).filter(Payment.id == payment_id).first()
         if not payment:
-            raise EntityDoesNotExist(f"Payment with id {payment_id} does not exist")
+            raise RecordNotFoundError(f"Payment with id {payment_id} does not exist")
         payment.status = status
         self.db.commit()
         self.db.refresh(payment)
@@ -171,17 +180,15 @@ class OrderRepo:
             .filter(Payment.transaction_id == transaction_id)\
             .first()
         if not payment:
-            raise EntityDoesNotExist(
+            raise RecordNotFoundError(
                 f"Payment with transaction id {transaction_id} does not exist"
             )
         return payment
 
     def get_pass_code(self, pass_code: str):
-        from app.models.order import PassCode
         return self.db.query(PassCode).filter(PassCode.pass_code == pass_code).first()
 
     def get_referral_code(self, referral_code: str):
-        from app.models.order import ReferralCode
         return self.db.query(ReferralCode).filter(ReferralCode.referral_code == referral_code).first()
 
 

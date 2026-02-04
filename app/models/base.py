@@ -1,8 +1,15 @@
-from app.db.base import Base
+from sqlalchemy.orm import declarative_base
+from sqlalchemy.orm import DeclarativeBase
+
+
+Base = declarative_base()
 
 
 class BaseTable(Base):
     __abstract__ = True
+    def __init_subclass__(cls, **kwargs):
+        # Ensure __tablename__ and columns are inherited
+        pass
 
     def __repr__(self):
         """

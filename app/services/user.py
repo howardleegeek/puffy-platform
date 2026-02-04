@@ -5,7 +5,6 @@ from typing_extensions import Annotated
 from fastapi import Depends
 
 from app.db.user import User as UserRepo, UserRepoDep
-from app.db.community import Community as CommunityRepo, CommunityRepoDep
 import app.schemas as schemas
 import app.models as models
 
@@ -16,10 +15,8 @@ logger = logging.getLogger(__name__)
 class User:
 
     def __init__(self, 
-        repo: UserRepo,
-        community_repo: CommunityRepo):
+        repo: UserRepo):
         self.repo = repo
-        self.community_repo = community_repo
 
     def create_or_get_user(self, address: str) -> Optional[schemas.User]:
         user_db = self.repo.create_or_get_user(address)
@@ -48,9 +45,8 @@ class User:
 
 
 def get_user_service(
-    repo: UserRepoDep,
-    community_repo: CommunityRepoDep):
-    return User(repo, community_repo)
+    repo: UserRepoDep):
+    return User(repo)
 
 
 UserServiceDep = Annotated[User, Depends(get_user_service)]

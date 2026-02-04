@@ -6,6 +6,7 @@ from app.db.base import Base, engine
 from fastapi import FastAPI, Depends, Request, HTTPException
 import logging
 import logging.handlers
+import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware

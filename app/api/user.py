@@ -2,6 +2,7 @@ from typing import List
 import logging
 
 from fastapi import APIRouter
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.error import UserError, ServerError
 from app.utils import SuccessResp, SettingsDep, SolDep
@@ -108,8 +109,7 @@ def get_current_user(
 ) -> schemas.User:
     user_info = user_service.get_user(id=user.id)
     if user_info is None:
-        logger.info("user not found or twitter not found %s",
-                    user.address)
+        logger.info("user id not found %s", user.id)
         raise UserError.INVALID_REQUEST.http()
     return user_info
 

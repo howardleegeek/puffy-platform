@@ -15,6 +15,12 @@ pycountry
 base58
 PyYAML>=6.0
 solana
-spl-token
-tonsdk
 toml
+
+# Testing dependencies
+pytest==8.0.0
+pytest-asyncio==0.23.4
+pytest-cov==4.1.0
+httpx==0.26.0
+faker==22.6.0
+freezegun==1.4.0

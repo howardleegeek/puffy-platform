@@ -28,8 +28,10 @@ class User:
         return self.db.scalars(
             select(models.User)
                 .options(joinedload(models.User.balance, innerjoin=True))
-                .options(joinedload(models.User.referral))
+                .options(joinedload(models.User.referral_code))
+                .options(joinedload(models.User.pass_code))
                 .options(joinedload(models.User.records))
+                .options(joinedload(models.User.nfts))
                 .filter_by(**kwargs)
         ).unique().all()
 
@@ -82,20 +84,7 @@ class User:
     def commit(self):
         self.db.commit()
     
-    def get_promote_user(self, address: str) -> Optional[models.PromoteUser]:
-        """Get promote user by wallet address with all associated promote NFTs"""
-        logger.info("get promote user by address: %s", address)
-        
-        # Query PromoteUser with joined PromoteNfts relationship
-        stmt = (
-            select(models.PromoteUser)
-            .options(joinedload(models.PromoteUser.promote_nfts))
-            .filter(models.PromoteUser.wallet_address == address)
-        )
-        
-        result = self.db.scalars(stmt).unique().first()
-        return result
-
+    
 def get_user_repo(db: Session = Depends(get_db)):
     return User(db)
 

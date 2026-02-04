@@ -1,6 +1,6 @@
 from app.models.base import BaseTable
 from app.enums import OrderStatus, ShippingStatus, PaymentStatus, Currency, OrderType, PaymentType
-from sqlalchemy import Boolean, ForeignKey, Integer, BigInteger, String, DateTime, Enum
+from sqlalchemy import Boolean, ForeignKey, Integer, BigInteger, String, DateTime, Enum, DECIMAL
 from sqlalchemy.types import DECIMAL
 import datetime
 from sqlalchemy.orm import Mapped
@@ -11,24 +11,6 @@ import hashlib
 from decimal import Decimal
 
 
-# NFT token comes with the order as a reward on-chain
-class OrderToken(BaseTable):
-    __tablename__ = 'order_tokens'
-
-    id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
-    seq: Mapped[int] = mapped_column(Integer, nullable=False) # 0 -5000
-    web3_name: Mapped[str] = mapped_column(String(255), nullable=True) # 
-    owner: Mapped[str] = mapped_column(String(255), nullable=True) 
-    on_chain: Mapped[bool] = mapped_column(Boolean, nullable=True)
-    order_id: Mapped[str] = mapped_column( 
-        String(255), ForeignKey('orders.id'),nullable=True)
-    order: Mapped["Order"] = relationship(
-        back_populates="order_token"
-    )
-
-
 class OrderItem(BaseTable):
     __tablename__ = 'order_items'
     order_item_id: Mapped[int] = mapped_column(
@@ -37,7 +19,7 @@ class OrderItem(BaseTable):
         String(255), ForeignKey('orders.id'), nullable=False)
     product_id: Mapped[str] = mapped_column(
         String(255), ForeignKey('products.id'), nullable=False)
-    price: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
+    price: Mapped[Decimal] = mapped_column(DECIMAL(20, 2), nullable=False)
     qty: Mapped[int] = mapped_column(Integer, nullable=False)
     product: Mapped["Product"] = relationship()
 
@@ -51,10 +33,10 @@ class Order(BaseTable):
         String(255), ForeignKey('users.id'), nullable=False)
     order_type: Mapped[OrderType] = mapped_column(
         Enum(OrderType), nullable=False, default=OrderType.NORMAL)
-    price: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
+    price: Mapped[Decimal] = mapped_column(DECIMAL(20, 2), nullable=False)
     currency: Mapped[Currency] = mapped_column(
         Enum(Currency), default=Currency.USD)
-    shipping_fee: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
+    shipping_fee: Mapped[Decimal] = mapped_column(DECIMAL(20, 2), nullable=False)
 
     pass_code: Mapped[str] = mapped_column(
         String(64), index=True, nullable=True) 

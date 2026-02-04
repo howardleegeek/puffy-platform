@@ -1,14 +1,13 @@
 from app.models.base import BaseTable
 from sqlalchemy import Boolean, ForeignKey, Integer, BigInteger, String, DateTime, Enum
 from sqlalchemy.types import DECIMAL
+from app.enums import Event, NftStatus
 import datetime
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import relationship
 from typing import List, Optional, Tuple
 from decimal import Decimal
-
-
 
 
 class RewardRecord(BaseTable):
@@ -19,7 +18,6 @@ class RewardRecord(BaseTable):
         String(255), ForeignKey("users.id"))
     event: Mapped[str] = mapped_column(String(255)) # could be purchase, could be referral
     points: Mapped[int] = mapped_column(Integer, nullable=False)
-    usd: Mapped[Decimal] = mapped_column(DECIMAL(20, 9), nullable=False)
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime)
 
 
@@ -42,12 +40,13 @@ class User(BaseTable):
     referral_code: Mapped["ReferralCode"] = relationship()
     pass_code: Mapped["PassCode"] = relationship()
     promote_nfts: Mapped[List["PromoteNft"]] = relationship()
+    nfts: Mapped[List["Nft"]] = relationship()
 
     def get_level(self) -> int:
         return self.balance.get_level()
     
     def add_referral_reward(
-            self, item: str, oys: int, usd: Decimal,
+            self, item: str, oys: int, usd: int,
             created_at: Optional[datetime.datetime] = None):
         reward = (oys, usd)
         self.balance.referrals += 1
@@ -81,7 +80,7 @@ class User(BaseTable):
         item: str,
         event: Event,
         created_at: Optional[datetime.datetime] = None,
-        reward: Tuple[int, int] = (0, 0),
+        reward: tuple[int, int] = (0, 0),
     ) -> Optional[RewardRecord]:
         oys, usd = reward[0], round(reward[1], 2)
         self.balance.points += oys
@@ -106,8 +105,8 @@ class Balance(BaseTable):
     referrals = mapped_column(Integer, nullable=False)
     indirect_referrals = mapped_column(Integer, nullable=False)
     points = mapped_column(Integer, nullable=False)
-    usd = mapped_column(DECIMAL(20, 9), nullable=False)
-    total_usd = mapped_column(DECIMAL(20, 9), nullable=False)
+    usd = mapped_column(DECIMAL(20, 2), nullable=False)
+    total_usd = mapped_column(DECIMAL(20, 2), nullable=False)
     updated_at = mapped_column(DateTime, nullable=True)
 
     def get_level(self) -> int:
@@ -198,3 +197,26 @@ class PassCodeUsage(BaseTable):
     )
     used_at: Mapped[datetime.datetime] = mapped_column(DateTime)
 
+
+
+class Nft(BaseTable):
+    __tablename__ = "nfts"
+
+    id = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[str] = mapped_column(String(255), ForeignKey("orders.id"))
+    user_id: Mapped[str] = mapped_column(
+        String(255), ForeignKey("users.id"))
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    symbol: Mapped[str] = mapped_column(String(255), nullable=False)
+    seq: Mapped[int] = mapped_column(Integer)
+    token_address: Mapped[str] = mapped_column(String(255), nullable=True)
+    collection_address: Mapped[str] = mapped_column(String(255), nullable=True)
+    meta_url: Mapped[str] = mapped_column(String(255), nullable=True)
+    image_url: Mapped[str] = mapped_column(String(255), nullable=True)
+    video_url: Mapped[str] = mapped_column(String(255), nullable=True)
+    on_chain_image_url: Mapped[str] = mapped_column(String(255), nullable=True)
+    minted_times: Mapped[int] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime)
+    status = mapped_column(Enum(NftStatus), nullable=False, default=NftStatus.NEW)
+    minted_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=True)
+    campaign_id = mapped_column(Integer, ForeignKey('campaigns.id'))

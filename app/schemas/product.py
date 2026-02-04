@@ -2,7 +2,7 @@ from app.schemas.base import BaseModel
 from app.enums import ProductType
 from pydantic import Field
 from typing import List, Optional
-import decimal
+from decimal import Decimal 
 
 
 class Product(BaseModel):
@@ -14,7 +14,8 @@ class Product(BaseModel):
     description: str = Field(max_length=512,
         description="Product description", example="A soft and cuddly teddy bear.")
     product_type: ProductType = Field(default=ProductType.OTHER, description="Product type")
-    price: decimal.Decimal
+    passcode_enabled: bool = False
+    price: Decimal
     qty: int
     sm_icon_url: Optional[str] = None
     md_icon_url: Optional[str] = None

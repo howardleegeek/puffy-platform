@@ -20,3 +20,8 @@ class RecordAlreadyExistsError(RepoError):
     def __init__(self, message="Record already exists"):
         super().__init__(message)
 
+
+class EntityDoesNotExist(RepoError):
+    def __init__(self, message="Entity does not exist"):
+        super().__init__(message)
+

@@ -1,14 +1,13 @@
-from typing import Optional, List
+from typing import Optional, List, Annotated
 from fastapi import Depends
-from sqlalchemy.orm import Session
-import datetime
+import logging
 import decimal
 
 from app.db import *
 from app.db.cache import CacheDb
 from app.db.order import OrderRepo
 from app.db.product import ProductRepo
-from app.db.user import Wallet as UserRepo
+from app.db.user import User as UserRepo
 import app.schemas as schemas
 import app.models as models
 from app.services.error import *
@@ -70,7 +69,7 @@ class OrderService:
                 item.price = decimal.Decimal(0)
 
         order.price = self._get_order_price(order)
-        order_db = self.repository.create_order(order)
+        order_db = self.repository.create_order(order, pass_code_usage_incremented=False)
         return schemas.Order.model_validate(order_db)
 
 
@@ -192,10 +191,10 @@ class OrderService:
 def get_order_service(
     o_repo: OrderRepoDep, 
     p_repo: ProductRepoDep, 
-    w_repo: WalletRepoDep,
+    u_repo: UserRepoDep,
     cache_db: CacheDbDep
 ):
-    return OrderService(o_repo, p_repo, w_repo, cache_db)
+    return OrderService(o_repo, p_repo, u_repo, cache_db)
 
 
 OrderServiceDep = Annotated[
