@@ -21,6 +21,8 @@ class OrderItem(BaseTable):
         String(255), ForeignKey('products.id'), nullable=False)
     price: Mapped[Decimal] = mapped_column(DECIMAL(20, 2), nullable=False)
     qty: Mapped[int] = mapped_column(Integer, nullable=False)
+    paid_qty: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    free_qty: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     product: Mapped["Product"] = relationship()
 
 
@@ -37,9 +39,11 @@ class Order(BaseTable):
     currency: Mapped[Currency] = mapped_column(
         Enum(Currency), default=Currency.USD)
     shipping_fee: Mapped[Decimal] = mapped_column(DECIMAL(20, 2), nullable=False)
-
+    total_amount: Mapped[Decimal] = mapped_column(DECIMAL(20, 2), nullable=False)
+    referral_code: Mapped[str] = mapped_column(
+        String(64), index=True, nullable=True)
     pass_code: Mapped[str] = mapped_column(
-        String(64), index=True, nullable=True) 
+        String(64), index=True, nullable=True)
     status: Mapped[Optional[OrderStatus]] = mapped_column(
         Enum(OrderStatus), nullable=True)
     payment_type: Mapped[Optional[PaymentType]] = mapped_column(

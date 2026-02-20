@@ -27,22 +27,22 @@ class Settings(BaseSettings):
     twitter_redirect_url: str
     twitter_api_token: str
     sol_wallet: str
+    sol_key: str # might be None 
     mixpay_id: str
     mixpay_settle_asset: str
     mint_url: str
     mint_key: str
     sol_api_url: str
     nft_api_url: str
-    nft_api_key: str 
+    nft_api_key: str
+    session_ttl: int = 600  # seconds
 
     model_config = SettingsConfigDict(env_file=".env")
 
 
 @lru_cache
 def get_settings() -> Settings:
-    print("#########settings", Settings())
-    s = Settings()
-    return s
+    return Settings()
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]

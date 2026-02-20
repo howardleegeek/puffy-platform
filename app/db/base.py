@@ -13,6 +13,7 @@ engine = create_engine(
     pool_recycle=3600,
     pool_size=settings.db_pool_size,
     max_overflow=5,
+    pool_pre_ping=True,
 )
 
 

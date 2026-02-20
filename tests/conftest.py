@@ -1,4 +1,8 @@
-"""Pytest configuration and shared fixtures."""
+"""Pytest configuration and shared fixtures.
+
+This conftest patches the database engine and Redis connection at import time
+so that importing app.puffy does not require a real MySQL/Redis server.
+"""
 
 import os
 import sys
@@ -13,7 +17,6 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
-from redis import Redis
 
 # Add app directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -21,18 +24,96 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 # Load environment variables from .env file
 load_dotenv()
 
-# Import TestClient with alias and store it in module-level variable
-# This prevents solana.Client from shadowing it
+# ============================================================================
+# Early Patching: mock DB engine and Redis BEFORE app.puffy is imported
+# ============================================================================
+# This is necessary because app.db.base and app.db.cache create connections
+# at module-import time. Without this, importing app.puffy would fail if
+# MySQL/Redis are not running.
+
+import app.config
+
+# Clear the lru_cache on get_settings so our test settings take effect
+app.config.get_settings.cache_clear()
+
+# Create test settings with all required fields (including sol_key)
+_test_settings_for_import = app.config.Settings(
+    env="TEST",
+    db_host="localhost",
+    db_user="test",
+    db_passwd="test",
+    db_name="test_db",
+    db_pool_size=1,
+    redis_host="localhost",
+    redis_port=6379,
+    redis_db=15,
+    secret="test_secret_key_for_jwt_signing",
+    id_exp=3600,
+    sender_account="test_account",
+    sender_key="test_key",
+    twitter_id="test_twitter_id",
+    twitter_secret="test_twitter_secret",
+    twitter_redirect_url="http://localhost:8080/callback",
+    twitter_api_token="test_token",
+    sol_wallet="test_wallet",
+    sol_key="test_sol_key",
+    mixpay_id="test_mixpay_id",
+    mixpay_settle_asset="USDT",
+    mint_url="http://localhost:8080/mint",
+    mint_key="test_mint_key",
+    sol_api_url="http://localhost:8080/sol",
+    nft_api_url="http://localhost:8080/nft",
+    nft_api_key="test_nft_key",
+)
+
+# Save reference to the ORIGINAL get_settings (lru_cache wrapper) so we can
+# use it as the key for FastAPI dependency overrides later.
+_original_get_settings = app.config.get_settings
+
+# Replace get_settings so module-level code gets test values during import.
+# This is needed because app.db.base and app.db.cache call get_settings()
+# at module level.
+app.config.get_settings = lambda: _test_settings_for_import
+
+# Mock Redis so app.db.cache doesn't need a running Redis server
+_mock_redis_instance = MagicMock()
+_mock_redis_instance.setex = MagicMock()
+_mock_redis_instance.get = MagicMock(return_value=None)
+_mock_redis_instance.set = MagicMock()
+_mock_redis_instance.delete = MagicMock()
+_redis_patcher = patch('redis.Redis', return_value=_mock_redis_instance)
+_redis_patcher.start()
+
+# Mock the SQLAlchemy create_engine in app.db.base to avoid MySQL connection
+_mock_engine = MagicMock()
+_engine_patcher = patch('app.db.base.create_engine', return_value=_mock_engine)
+_engine_patcher.start()
+
+# Force re-import of app.db.base with mocked engine
+if 'app.db.base' in sys.modules:
+    del sys.modules['app.db.base']
+import app.db.base
+
+# Mock Base.metadata.create_all to avoid DDL execution
+from app.models.base import Base
+Base.metadata.create_all = MagicMock()
+
+# Now it's safe to import app.puffy and related modules
+# Import TestClient with alias to prevent solana.Client from shadowing it
 import fastapi.testclient
 _FastAPITestClient = fastapi.testclient.TestClient
 
-from app.config import Settings, get_settings
-from app.db.base import Base, get_db
-from app.db.cache import CacheDb
+from app.config import Settings
+from app.db.base import get_db
+from app.db.cache import CacheDb, get_cache_db
 from app.services.user import User
 from app.services.product import ProductService
 from app.services.order import OrderService
 from app.services.token import Token
+
+# Use the original get_settings for dependency override keys
+# (FastAPI routes use Depends(get_settings) which captured the original function)
+get_settings = _original_get_settings
 
 
 # Test database URL (SQLite for testing)
@@ -62,6 +143,7 @@ def test_settings() -> Settings:
         twitter_redirect_url="http://localhost:8080/callback",
         twitter_api_token="test_token",
         sol_wallet="test_wallet",
+        sol_key="test_sol_key",
         mixpay_id="test_mixpay_id",
         mixpay_settle_asset="USDT",
         mint_url="http://localhost:8080/mint",
@@ -74,14 +156,22 @@ def test_settings() -> Settings:
 
 @pytest.fixture
 def test_engine():
-    """Create test database engine."""
+    """Create test database engine (SQLite)."""
     engine = create_engine(
         TEST_DATABASE_URL,
         connect_args={"check_same_thread": False}
     )
-    Base.metadata.create_all(bind=engine)
+    # Note: create_all may fail for MySQL-specific schemas on SQLite.
+    # Only use this fixture for tests that truly need a database.
+    try:
+        Base.metadata.create_all(bind=engine)
+    except Exception:
+        pass  # Some tables may not be SQLite-compatible
     yield engine
-    Base.metadata.drop_all(bind=engine)
+    try:
+        Base.metadata.drop_all(bind=engine)
+    except Exception:
+        pass
     # Clean up test database file
     if os.path.exists("./test.db"):
         os.remove("./test.db")
@@ -109,6 +199,17 @@ def test_client(test_settings: Settings) -> Generator[_FastAPITestClient, None, 
     # Create a mock session for API tests (we don't need real DB for mocked services)
     mock_db = MagicMock()
 
+    # Create a mock cache_db that returns valid session data for sign-in
+    mock_cache = MagicMock(spec=CacheDb)
+    mock_cache.new_session = MagicMock(return_value="test_session_id")
+    mock_cache.get_session = MagicMock(return_value=MagicMock(
+        message="test_message",
+        address=None
+    ))
+    mock_cache.close_session = MagicMock()
+    mock_cache.get_data = MagicMock(return_value=None)
+    mock_cache.set_data = MagicMock()
+
     def override_get_db():
         try:
             yield mock_db
@@ -118,9 +219,14 @@ def test_client(test_settings: Settings) -> Generator[_FastAPITestClient, None, 
     def override_get_settings():
         return test_settings
 
-    # Override dependencies
+    def override_get_cache_db():
+        return mock_cache
+
+    # Override dependencies using the ORIGINAL function references
+    # (FastAPI's Depends() captured the original functions, not our patched versions)
     puffy.dependency_overrides[get_db] = override_get_db
     puffy.dependency_overrides[get_settings] = override_get_settings
+    puffy.dependency_overrides[get_cache_db] = override_get_cache_db
 
     with _FastAPITestClient(puffy) as client:
         yield client
@@ -143,12 +249,10 @@ def mock_cache_db() -> MagicMock:
 
 
 @pytest.fixture
-def mock_redis() -> Generator[Redis, None, None]:
+def mock_redis() -> Generator[MagicMock, None, None]:
     """Mock Redis client."""
-    with patch('redis.Redis') as mock_redis_class:
-        mock_client = MagicMock()
-        mock_redis_class.return_value = mock_client
-        yield mock_client
+    # Return the already-mocked Redis instance
+    yield _mock_redis_instance
 
 
 @pytest.fixture
@@ -156,13 +260,13 @@ def mock_user_service() -> MagicMock:
     """Mock user service."""
     service = MagicMock(spec=User)
     service.create_or_get_user = MagicMock(return_value=MagicMock(
-        id=1,
+        id="usr_test_001",
         address="test_address",
         twitter=None,
         email=None
     ))
     service.get_user = MagicMock(return_value=MagicMock(
-        id=1,
+        id="usr_test_001",
         address="test_address",
         twitter=None,
         email=None
@@ -198,7 +302,7 @@ def mock_token_service() -> MagicMock:
     service = MagicMock(spec=Token)
     service.gen_token = MagicMock(return_value="test_jwt_token")
     service.parse_token = MagicMock(return_value=MagicMock(
-        id=1,
+        id="usr_test_001",
         address="test_address"
     ))
     return service
@@ -245,7 +349,7 @@ def sample_order_data() -> dict:
     """Return sample order data."""
     return {
         "id": 1,
-        "user_id": 1,
+        "user_id": "usr_test_001",
         "product_id": 1,
         "quantity": 2,
         "status": "pending",
@@ -254,12 +358,14 @@ def sample_order_data() -> dict:
 
 # ============================================================================
 # Real Database Fixtures for API Integration Tests
+# These require a running MySQL database and should only be used with
+# tests marked @pytest.mark.integration
 # ============================================================================
 
 @pytest.fixture
 def real_settings() -> Settings:
     """Return settings from .env file for real database access."""
-    return Settings()
+    return _original_get_settings()
 
 
 @pytest.fixture

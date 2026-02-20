@@ -28,9 +28,9 @@ class User(BaseTable):
     address: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     address_hex: Mapped[str] = mapped_column(
         String(255), index=True, nullable=True)
-    twitter:  Mapped[str] = mapped_column(
-        String(255), index=True, nullable=True)
-    email:  Mapped[str] = mapped_column(
+    twitter_id:  Mapped[str] = mapped_column(
+        String(255), unique=True, index=True, nullable=True)
+    twitter_name:  Mapped[str] = mapped_column(
         String(255), index=True, nullable=True)
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime)
     updated_at: Mapped[datetime.datetime] = mapped_column(
@@ -135,8 +135,9 @@ class PromoteNft(BaseTable):
         String(255), index=True, nullable=False)
     campaign_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("campaigns.id"), nullable=False)
-    product_id: Mapped[Optional[str]] = mapped_column(
-        String(255), ForeignKey("products.id"), nullable=True)
+    promotion: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )
 
 
 class ReferralCode(BaseTable):
@@ -219,4 +220,3 @@ class Nft(BaseTable):
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime)
     status = mapped_column(Enum(NftStatus), nullable=False, default=NftStatus.NEW)
     minted_at: Mapped[datetime.datetime] = mapped_column(DateTime, nullable=True)
-    campaign_id = mapped_column(Integer, ForeignKey('campaigns.id'))

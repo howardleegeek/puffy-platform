@@ -21,10 +21,11 @@ class Product(BaseModel):
     md_icon_url: Optional[str] = None
     lg_icon_url: Optional[str] = None
     image_url: Optional[str] = None
+    color: Optional[str] = None 
     reward_points: int = 0
     reward_referee_points: int = 0
-    limit_per_order: int = 1
-    eligible_for_user: Optional[bool] = None
+    eligible_for_nft: bool = False
+    promote_free: Optional[bool] = Field(None, description="Free for users with promote_nfts")
 
     class Config:
         from_attributes = True

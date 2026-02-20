@@ -1,9 +1,10 @@
 import logging
+import time
 from typing_extensions import Annotated
 from fastapi import Depends
 
 from app.db import OrderRepoDep, PaymentRepoDep, get_db
-from app.jobs.payment_crawler import PaymentCrawlerDep
+from app.jobs.payment_crawler import PaymentCrawler, PaymentCrawlerDep
 
 
 logger = logging.getLogger(__name__)

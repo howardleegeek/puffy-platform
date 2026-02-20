@@ -1,10 +1,11 @@
-from typing import List
+from typing import List, Optional
 import logging
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.error import UserError, ServerError
+from app.rate_limit import limiter
 from app.utils import SuccessResp, SettingsDep, SolDep
 from app.plib import *
 
@@ -26,7 +27,8 @@ logger = logging.getLogger(__name__)
 
 
 @router.get("/sign-in")
-def sign_in_user(cache_db: CacheDbDep) -> schemas.SessionInfo:
+@limiter.limit("10/minute")
+def sign_in_user(request: Request, cache_db: CacheDbDep) -> schemas.SessionInfo:
     # Generate a random message
     message = gen_random_hex_str(20)
     # Store the message and user address for later verification
@@ -70,7 +72,9 @@ class TokenResp(BaseModel):
 
 
 @router.post("/verify")
+@limiter.limit("10/minute")
 def verify_user(
+    request: Request,
     req: UserVerify,
     cache_db: CacheDbDep,
     sol: SolDep,
@@ -98,6 +102,8 @@ def verify_user(
 
     user = user_service.create_or_get_user(req.address)
     token = token_service.gen_token(user)
+    # Invalidate session to prevent signature replay attacks
+    cache_db.close_session(req.session_id)
     logger.debug("token generated %s", token)
     return TokenResp(token=token)
 
@@ -116,20 +122,34 @@ def get_current_user(
 
 class TwitterOauth(BaseModel):
     auth_code: str
+    state: Optional[str] = None  # OAuth state param that maps to a cached PKCE verifier
 
 
 @router.post("/twitter-oauth")
+@limiter.limit("10/minute")
 def update_user_twitter(
+    request: Request,
     req: TwitterOauth,
     user: UserAuthDep,
     user_service: UserServiceDep,
-    settings: SettingsDep
+    settings: SettingsDep,
+    cache_db: CacheDbDep,
 ) -> SuccessResp:
+    # Look up the PKCE code_verifier from cache if state is provided.
+    # Falls back to 'challenge' for backward compatibility with frontends
+    # that haven't implemented PKCE yet.
+    code_verifier = "challenge"
+    if req.state:
+        cached_verifier = cache_db.get_data(f"pkce:{req.state}")
+        if cached_verifier:
+            code_verifier = cached_verifier
+
     twitter_id = twitter_oauth(
         settings.twitter_id,
         settings.twitter_secret,
         req.auth_code,
-        settings.twitter_redirect_url
+        settings.twitter_redirect_url,
+        code_verifier=code_verifier,
     )
     if twitter_id is None:
         logger.info("oauth failed")

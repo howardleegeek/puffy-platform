@@ -2,10 +2,15 @@
 
 These tests use the real MySQL database configured in .env file.
 Run with: pytest tests/api/test_user_api_real_db.py -v
+
+Skipped by default because they require a running MySQL database.
 """
 
 import pytest
 from fastapi import status
+
+# Skip all tests in this module — they require a real MySQL database
+pytestmark = pytest.mark.skip(reason="Requires running MySQL database")
 
 
 @pytest.mark.api

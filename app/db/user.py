@@ -42,10 +42,10 @@ class User:
         return None
 
     def create_or_get_user(self, address: str) -> models.User:
+        user = self.get_user(address=address)
+        if user:
+            return user
         try:
-            user = self.get_user(address=address)
-            if user:
-                return user
             address_hex = None
             logger.info("create user with address %s", address)
             user = models.User(
@@ -67,8 +67,11 @@ class User:
             return user
         except IntegrityError as err:
             self.db.rollback()
-            logger.error("create user failed %s %s", address, err)
-            return self.get_user(address=address)
+            logger.warning("create user race condition for %s: %s", address, err)
+            user = self.get_user(address=address)
+            if user is None:
+                raise err
+            return user
     
     def update_user(self, user_id: str, **kwargs):
         user = self.get_user(id=user_id)

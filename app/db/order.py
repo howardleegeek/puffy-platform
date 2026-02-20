@@ -1,80 +1,122 @@
 from typing import List, Optional, Annotated
 from sqlalchemy.orm import Session
-from sqlalchemy import select, desc
+from sqlalchemy import select, desc, text
 from fastapi import Depends
 
-from app.models.order import Order, Payment, ShippingAddress
-from app.models.user import PassCode, ReferralCode
-from app.schemas.order import Order, ShippingAddress as ShippingAddressSchema
+from app.models.order import Order as OrderModel, Payment, ShippingAddress, OrderItem
+from app.models.user import PassCode, ReferralCode, PassCodeUsage, ReferralCodeUsage
+from app.schemas.order import Order as OrderSchema, ShippingAddress as ShippingAddressSchema
 from app.db.err import RecordNotFoundError
 from app.db.base import get_db
 from sqlalchemy.orm import joinedload
 from app.enums import PaymentStatus
+import logging
+from datetime import datetime
+
+
+logger = logging.getLogger(__name__)
 
 
 class OrderRepo:
     def __init__(self, db: Session):
         self.db = db
 
-    def get_order(self, id: str) -> Optional[Order]:
-        return self.db.query(Order)\
-            .options(
-                joinedload(Order.items),
-                joinedload(Order.shipping_address),
-                joinedload(Order.payment)
-            )\
-            .filter(Order.id == id)\
-            .first()
+    def get_order(self, **kwargs) -> Optional[OrderModel]:
+        logger.info("get order by condition %s", kwargs)
+        orders = self.get_orders(**kwargs)
+        if orders:
+            return orders[0]
+        return None
 
-    def get_orders(self, user_id: str, skip: int = 0, limit: int = 100) -> List[Order]:
-        return self.db.query(Order)\
+
+    def get_orders(self, limit: int = 20, offset: int = 0, **kwargs) -> List[OrderModel]:
+        logger.info("get orders by condition %s limit=%d offset=%d", kwargs, limit, offset)
+        limit = min(limit, 100)
+        return (
+            self.db.query(OrderModel)
             .options(
-                joinedload(Order.items),
-                joinedload(Order.shipping_address),
-                joinedload(Order.payment)
-            )\
-            .filter(Order.user_id == user_id)\
-            .offset(skip)\
-            .limit(limit)\
+                joinedload(OrderModel.items),
+                joinedload(OrderModel.shipping_address),
+                joinedload(OrderModel.payment),
+            )
+            .filter_by(**kwargs)
+            .order_by(desc(OrderModel.created_at))
+            .offset(offset)
+            .limit(limit)
             .all()
+        )
 
-    def create_order(self, order: Order, pass_code_usage_incremented: bool = False) -> Order:
-        db_order = Order(
+
+    def create_order(self, order: OrderSchema) -> OrderModel:
+        db_order = OrderModel(
             id=order.id,
             user_id=order.user_id,
             order_type=order.order_type if order.order_type else "normal",
             price=order.price if order.price else 0,
             currency=order.currency if order.currency else "USD",
             shipping_fee=order.shipping_fee if order.shipping_fee else 0,
+            total_amount=order.total_amount if order.total_amount else 0,
             referral_code=order.referral_code,
             pass_code=order.pass_code,
-            nft_id=order.nft_id,
             status=order.status if order.status else "new",
             payment_type=order.payment_type,
-            addr_locked=order.addr_locked if order.addr_locked else False
+            addr_locked=order.addr_locked if order.addr_locked else False,
+            created_at=datetime.now()
         )
         self.db.add(db_order)
         self.db.commit()
         self.db.refresh(db_order)
 
-        # Increment passcode usage if provided
+        # Atomically increment passcode usage if provided
         if order.pass_code:
-            from app.models.user import PassCode
-            passcode_db = self.db.query(PassCode).filter(PassCode.pass_code == order.pass_code).first()
-            if passcode_db and not pass_code_usage_incremented:
-                passcode_db.current_uses = passcode_db.current_uses + 1
-                self.db.commit()
+            result = self.db.execute(
+                text(
+                    "UPDATE pass_codes SET current_uses = current_uses + 1 "
+                    "WHERE pass_code = :code AND current_uses < max_uses"
+                ),
+                {"code": order.pass_code},
+            )
+            self.db.commit()
+            if result.rowcount == 0:
+                logger.warning("Pass code exhausted or not found: %s", order.pass_code)
+            else:
+                # Write PassCodeUsage audit record
+                try:
+                    passcode = self.get_pass_code(order.pass_code)
+                    if passcode:
+                        self.db.add(PassCodeUsage(
+                            code_owner_id=passcode.user_id,
+                            code_user_id=order.user_id,
+                            order_id=db_order.id,
+                            used_at=datetime.now(),
+                        ))
+                except Exception:
+                    logger.exception("Failed to write PassCodeUsage audit for code %s", order.pass_code)
+
+        # Write ReferralCodeUsage audit record if referral code provided
+        if order.referral_code:
+            try:
+                referral = self.get_referral_code(order.referral_code)
+                if referral:
+                    self.db.add(ReferralCodeUsage(
+                        code_owner_id=referral.user_id,
+                        code_user_id=order.user_id,
+                        order_id=db_order.id,
+                        used_at=datetime.now(),
+                    ))
+            except Exception:
+                logger.exception("Failed to write ReferralCodeUsage audit for code %s", order.referral_code)
 
         # Create order items
         if order.items:
             for item in order.items:
-                from app.models.order import OrderItem
-                from app.models.product import Product
                 order_item = OrderItem(
                     order_id=db_order.id,
                     product_id=item.product_id,
                     price=item.price,
-                    qty=item.qty
+                    qty=item.qty,
+                    paid_qty=item.paid_qty,
+                    free_qty=item.free_qty
                 )
                 self.db.add(order_item)
 
@@ -97,12 +139,29 @@ class OrderRepo:
 
         self.db.commit()
         self.db.refresh(db_order)
+
+        # Eager load relationships before returning
+        db_order = self.db.query(OrderModel).options(
+            joinedload(OrderModel.items),
+            joinedload(OrderModel.shipping_address),
+            joinedload(OrderModel.payment)
+        ).filter(OrderModel.id == db_order.id).first()
+
         return db_order
 
-    def update_order(self, order_id: str, **kwargs) -> Order:
-        order = self.get_order(order_id)
+    def update_order(self, order_id: str, **kwargs) -> OrderModel:
+        order = self.get_order(id=order_id)
         if not order:
             raise RecordNotFoundError(f"Order with id {order_id} does not exist")
+
+        # Validate order status transition before applying changes
+        if "status" in kwargs:
+            from app.services.state_machine import validate_order_transition
+            new_status = kwargs["status"]
+            if not validate_order_transition(order.status, new_status):
+                raise RecordNotFoundError(
+                    f"Invalid order transition from {order.status} to {new_status}"
+                )
 
         for key, value in kwargs.items():
             if hasattr(order, key):
@@ -112,8 +171,8 @@ class OrderRepo:
         self.db.refresh(order)
         return order
 
-    def update_order_shipping_address(self, order_id: str, address: ShippingAddressSchema) -> Order:
-        order = self.get_order(order_id)
+    def update_order_shipping_address(self, order_id: str, address: ShippingAddressSchema) -> OrderModel:
+        order = self.get_order(id=order_id)
         if not order:
             raise RecordNotFoundError(f"Order with id {order_id} does not exist")
 

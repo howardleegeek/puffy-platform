@@ -28,13 +28,11 @@ def get_sol():
     settings = get_settings()
     return SolWrapper(key=settings.sol_key)
 
-def get_ton():
-    return TonWrapper()
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 TgServiceDep = Annotated[TgService, Depends(get_tg_service)]
 SolDep = Annotated[SolWrapper, Depends(get_sol)]
-TonDep = Annotated[TonWrapper, Depends(get_ton)]
+
 
 settings = get_settings()
 

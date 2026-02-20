@@ -69,15 +69,9 @@ class ProductType(str, Enum):
     OTHER = "other"
 
 
-# Countries/regions where vape products are restricted
-RESTRICTED_VAPE_AREAS = [
-    "US",  # United States - FDA regulations
-    "CA",  # Canada
-    "AU",  # Australia
-    "JP",  # Japan
-    "SG",  # Singapore
-    "HK",  # Hong Kong
-]
+# Countries where vape products are eligible for sale
+# (matching frontend puffyRules.ts)
+VAPE_ELIGIBLE_COUNTRIES = {"US", "CA", "GB", "DE", "FR", "AU", "JP"}
 
 
 # Additional enums that might be useful

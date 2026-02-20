@@ -1,3 +1,7 @@
+# DEPRECATED: This module is superseded by app.db.cache.CacheDb, which provides
+# Redis-backed session storage suitable for multi-worker deployments.
+# Retained for backward compatibility only. Do not use in new code.
+
 import time
 import threading
 from .utils import *

@@ -1,11 +1,32 @@
+import hashlib
+import os
 import requests
 import base64
 import logging
-from typing import Optional
+from typing import Optional, Tuple
 from app.schemas.user import TwitterOauthResult
 
 
 logger = logging.getLogger(__name__)
+
+
+def generate_pkce_pair() -> Tuple[str, str]:
+    """Generate a PKCE code_verifier and code_challenge pair.
+
+    Returns:
+        Tuple of (code_verifier, code_challenge) where:
+        - code_verifier: a cryptographically random 43-128 character URL-safe string
+        - code_challenge: the Base64-URL-encoded SHA256 hash of the code_verifier
+    """
+    # Generate 32 random bytes -> 43 base64url characters (within the 43-128 range)
+    verifier_bytes = os.urandom(32)
+    code_verifier = base64.urlsafe_b64encode(verifier_bytes).rstrip(b"=").decode("ascii")
+
+    # S256: code_challenge = BASE64URL(SHA256(code_verifier))
+    challenge_digest = hashlib.sha256(code_verifier.encode("ascii")).digest()
+    code_challenge = base64.urlsafe_b64encode(challenge_digest).rstrip(b"=").decode("ascii")
+
+    return code_verifier, code_challenge
 
 
 TWITTER_OAUTH = "https://api.twitter.com/2/oauth2/token"
@@ -24,7 +45,8 @@ def twitter_oauth(
     client_id: str,
     client_secret: str,
     code: str,
-    redirect_url: str
+    redirect_url: str,
+    code_verifier: str = "challenge",
 ) -> Optional[TwitterOauthResult]:
     # return user twitter account
     logger.debug("client_id: %s", client_id)
@@ -36,7 +58,7 @@ def twitter_oauth(
             'code': code,
             'grant_type': 'authorization_code',
             'redirect_uri': redirect_url,
-            'code_verifier': 'challenge',
+            'code_verifier': code_verifier,
             'client_id': client_id,
         }
         headers = {

@@ -17,9 +17,7 @@ class Product(BaseTable):
     description: Mapped[str] = mapped_column(
         String(512), nullable=False, index=True)
     # boredapeyachtclub, player2
-    campaign_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("campaigns.id"), nullable=True)
-    price: Mapped[DECIMAL] = mapped_column(DECIMAL(20, 2)) # cent 159.99 15999 as cent
+    price: Mapped[Decimal] = mapped_column(DECIMAL(20, 2)) # cent 159.99 15999 as cent
     qty: Mapped[int] = mapped_column(Integer, nullable=False)
     product_type: Mapped[ProductType] = mapped_column(Enum(ProductType), nullable=False, default=ProductType.OTHER)
     passcode_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -27,9 +25,10 @@ class Product(BaseTable):
     md_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
     lg_icon_url: Mapped[str] = mapped_column(String(255), nullable=True)
     image_url: Mapped[str] = mapped_column(String(255), nullable=True)
+    color: Mapped[str] = mapped_column(String(20), nullable=True)
     reward_points: Mapped[int] = mapped_column(Integer, nullable=False)
     reward_referee_points: Mapped[int] = mapped_column(Integer, nullable=False)
-    limit_per_order: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    promote_free: Mapped[bool] = mapped_column(Boolean, nullable=True, default=None)
 
 
 class Campaign(BaseTable):

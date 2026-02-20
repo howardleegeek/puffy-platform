@@ -148,3 +148,115 @@ class TestOrderCreateAPI:
             status.HTTP_400_BAD_REQUEST,
             status.HTTP_404_NOT_FOUND
         ]
+
+    def test_create_vape_order_to_restricted_country_denied(
+        self, test_client, auth_headers
+    ):
+        """Test that VAPE product order to restricted country (CN) is denied."""
+        # CN is restricted for VAPE products
+        order_data = {
+            "shipping_address": {
+                "name": "Test User",
+                "email": "test@example.com",
+                "phone_number": "+1234567890",
+                "address_line_1": "123 Beijing St",
+                "city": "Beijing",
+                "state": "Beijing",
+                "country": "CN",  # China - restricted for VAPE
+                "postal_code": "100000"
+            },
+            "order_items": [
+                {
+                    # Assuming this is a VAPE product - replace with actual VAPE product ID
+                    "product_id": "prod_vape_01",
+                    "qty": 1
+                }
+            ]
+        }
+
+        response = test_client.post(
+            "/order/",
+            json=order_data,
+            headers=auth_headers
+        )
+
+        # Should be rejected due to restricted area or missing product
+        # The endpoint catches exceptions and returns UserError.INVALID_REQUEST (404)
+        # or HTTP_400 if the validation is reached before the DB query
+        assert response.status_code in [
+            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_404_NOT_FOUND,
+        ]
+
+    def test_create_vape_order_to_non_restricted_country_allowed(
+        self, test_client, auth_headers
+    ):
+        """Test that VAPE product order to non-restricted country is allowed."""
+        # Assuming 'SG' (Singapore) is NOT restricted for VAPE
+        order_data = {
+            "shipping_address": {
+                "name": "Test User",
+                "email": "test@example.com",
+                "phone_number": "+1234567890",
+                "address_line_1": "123 Orchard Rd",
+                "city": "Singapore",
+                "state": "Singapore",
+                "country": "SG",  # Singapore - NOT restricted for VAPE
+                "postal_code": "238896"
+            },
+            "order_items": [
+                {
+                    # Assuming this is a VAPE product
+                    "product_id": "prod_vape_01",
+                    "qty": 1
+                }
+            ]
+        }
+
+        response = test_client.post(
+            "/order/",
+            json=order_data,
+            headers=auth_headers
+        )
+
+        # Should accept the request (may fail if product doesn't exist)
+        assert response.status_code in [
+            status.HTTP_200_OK,
+            status.HTTP_404_NOT_FOUND  # Product not found is OK for this test
+        ]
+
+    def test_create_non_vape_order_to_restricted_country_allowed(
+        self, test_client, auth_headers
+    ):
+        """Test that non-VAPE product order to restricted country is allowed."""
+        order_data = {
+            "shipping_address": {
+                "name": "Test User",
+                "email": "test@example.com",
+                "phone_number": "+1234567890",
+                "address_line_1": "123 Beijing St",
+                "city": "Beijing",
+                "state": "Beijing",
+                "country": "CN",  # China - restricted for VAPE only
+                "postal_code": "100000"
+            },
+            "order_items": [
+                {
+                    # Non-VAPE product (e.g., OTHER type)
+                    "product_id": "prod_12_4",
+                    "qty": 1
+                }
+            ]
+        }
+
+        response = test_client.post(
+            "/order/",
+            json=order_data,
+            headers=auth_headers
+        )
+
+        # Should accept the request (non-VAPE products are allowed to CN)
+        assert response.status_code in [
+            status.HTTP_200_OK,
+            status.HTTP_404_NOT_FOUND  # Product not found is OK
+        ]

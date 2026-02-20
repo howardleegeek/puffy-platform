@@ -17,14 +17,15 @@ class CacheDb:
     #def __init__(self, redis_host='localhost', redis_port=6379, redis_db=0):
     def __init__(self, settings: Settings):
         self.redis_client = redis.Redis(
-            host=settings.redis_host, 
-            port=settings.redis_port, 
+            host=settings.redis_host,
+            port=settings.redis_port,
             db=settings.redis_db)
+        self.session_ttl = settings.session_ttl
 
     def new_session(self, data: schemas.SessionData):
         session_id = str(uuid.uuid4())
         data_json = data.model_dump_json()
-        self.redis_client.setex(session_id, value=data_json, time=600)
+        self.redis_client.setex(session_id, value=data_json, time=self.session_ttl)
         return session_id
 
     def get_session(self, session_id: str) -> Optional[schemas.SessionData]:
@@ -65,9 +66,9 @@ CacheDbDep = Annotated[CacheDb, Depends(get_cache_db)]
 
 
 if __name__ == '__main__':
-    storage = SessionDb()
-    a = storage.new_session("1234567890")  # Store OTP for 60 seconds
+    from app.config import get_settings
+    storage = CacheDb(get_settings())
+    a = storage.new_session(schemas.SessionData(message="test", wallet_address="0x1234"))
     print(a)
-    # Get stored OTP (valid for 60 seconds)
     otp = storage.get_session(a)
     print(otp)

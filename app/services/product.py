@@ -13,8 +13,8 @@ class ProductService:
     def __init__(self, product_repo: ProductRepo):
         self.product_repo = product_repo
 
-    def get_products(self) -> List[schemas.Product]:
-        products = self.product_repo.get_products()
+    def get_products(self, limit: int = 20, offset: int = 0) -> List[schemas.Product]:
+        products = self.product_repo.get_products(limit=limit, offset=offset)
         return [schemas.Product.model_validate(p) for p in products]
 
     def get_product(self, product_id: str) -> Optional[schemas.Product]:

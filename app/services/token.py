@@ -41,13 +41,13 @@ class Token:
                 address=payload.get("address")
             )
         except jwt.ExpiredSignatureError:
-            logger.info("expired token %s", token)
+            logger.info("expired token %s...", token[:20] if token else "empty")
             return None
         except jwt.InvalidTokenError:
-            logger.info("invalid token %s", token)
+            logger.info("invalid token %s...", token[:20] if token else "empty")
             return None
         except Exception as err:
-            logger.error("parse token error %s %s", token, err)
+            logger.error("parse token error %s... %s", token[:20] if token else "empty", err)
             return None
 
 def get_token_service(settings: SettingsDep) -> Token:

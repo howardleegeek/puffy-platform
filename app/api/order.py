@@ -25,9 +25,11 @@ logger = logging.getLogger(__name__)
 @router.get("/")
 def get_orders(
     user: UserAuthDep,
-    order_service: OrderServiceDep
+    order_service: OrderServiceDep,
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ) -> List[schemas.Order]:
-    return order_service.get_orders(user_id=user.id)
+    return order_service.get_orders(user_id=user.id, limit=limit, offset=offset)
 
 
 @router.get("/{order_id}")
@@ -45,21 +47,20 @@ def get_order(
 
 @router.post("/")
 def create_order(
-    req: schemas.Order,
+    req: schemas.OrderCreate,
     user: UserAuthDep,
     order_service: OrderServiceDep,
     dry_run: bool = Query(False, description="Calculate only, don't create order")
 ) -> schemas.Order:
-    logger.info("create order %s", req)
-    req.user_id = user.id
+    """Create a new order with shipping address and items."""
+    logger.info("create order %s for user %s", req, user.id)
     try:
         if dry_run:
-            return order_service.dry_run_create_order(req)
-        return order_service.create_order(req)
+            return order_service.dry_run_create_order(user, req)
+        return order_service.create_order(user, req)
     except Exception as err:
         logger.error("create order failed %s", err)
         raise UserError.INVALID_REQUEST.http()
-
 
 
 @router.put("/{order_id}/shipping-address")
@@ -120,15 +121,10 @@ def validate_passcode(
     user: UserAuthDep,
     order_service: OrderServiceDep
 ) -> ValidatePasscodeResp:
-    """Validate a passcode and return associated product_id if valid"""
+    """Validate a passcode"""
     try:
-        valid = order_service.validate_passcode(
-            passcode=req.passcode,
-        )
-        return ValidatePasscodeResp(
-            product_id=product_id,
-            valid=valid
-        )
+        valid = order_service.validate_passcode(req.passcode)
+        return ValidatePasscodeResp(valid=valid)
     except NotImplementedError as err:
         logger.error("validate passcode failed: %s", err)
         raise HTTPException(status_code=501, detail=str(err))

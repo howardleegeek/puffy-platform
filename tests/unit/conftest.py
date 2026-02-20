@@ -16,7 +16,7 @@ def token_service(test_settings: Settings) -> Token:
 def sample_user() -> MagicMock:
     """Create sample user object."""
     user = MagicMock()
-    user.id = 1
+    user.id = "usr_test_001"
     user.address = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
     user.twitter = "test_twitter"
     user.email = "test@example.com"
@@ -27,7 +27,7 @@ def sample_user() -> MagicMock:
 def sample_user_dict() -> dict:
     """Create sample user dictionary."""
     return {
-        "id": 1,
+        "id": "usr_test_001",
         "address": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
         "twitter": "test_twitter",
         "email": "test@example.com",

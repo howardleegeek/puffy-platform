@@ -1,6 +1,7 @@
 """Unit tests for Token service."""
 
 import jwt
+import time
 import pytest
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock
@@ -52,9 +53,9 @@ class TestToken:
         # Create an expired token
         expired_token = jwt.encode(
             {
-                "id": 1,
+                "id": "usr_test_001",
                 "address": "test_address",
-                "exp": datetime.utcnow() - timedelta(hours=1)
+                "exp": int(time.time()) - 3600
             },
             token_service.secret,
             algorithm="HS256"
@@ -100,13 +101,13 @@ class TestToken:
 
         # Verify expiration is approximately correct (within 1 minute)
         exp_timestamp = decoded["exp"]
-        expected_exp = datetime.utcnow().timestamp() + token_service.exp
+        expected_exp = time.time() + token_service.exp
         assert abs(exp_timestamp - expected_exp) < 60
 
     def test_gen_token_with_minimal_user_data(self, token_service: Token):
         """Test gen_token with minimal user data."""
         minimal_user = MagicMock()
-        minimal_user.id = 1
+        minimal_user.id = "usr_minimal_001"
         minimal_user.address = "test_address"
 
         token = token_service.gen_token(minimal_user)
@@ -117,5 +118,5 @@ class TestToken:
             token_service.secret,
             algorithms=["HS256"]
         )
-        assert decoded["id"] == 1
+        assert decoded["id"] == "usr_minimal_001"
         assert decoded["address"] == "test_address"

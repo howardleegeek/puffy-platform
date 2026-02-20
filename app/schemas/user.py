@@ -54,8 +54,9 @@ class Balance(BaseModel):
 class PromoteNft(BaseModel):
     id: Optional[int] = None
     user_id: Optional[str] = None
+    campaign_id: Optional[int] = None
     nft_address: str
-    product_id: Optional[str] = None
+    promotion: int = None
 
     class Config:
         from_attributes = True
@@ -122,7 +123,6 @@ class Nft(BaseModel):
     created_at: Optional[datetime] = None
     status: NftStatus = NftStatus.NEW
     minted_at: Optional[datetime] = None
-    campaign_id: int
 
     class Config:
         from_attributes = True
@@ -132,8 +132,8 @@ class User(BaseModel):
     id: Optional[str] = Field(max_length=255)
     address: str = Field(max_length=255)
     address_hex: Optional[str] = Field(max_length=255, default=None)
-    twitter: Optional[str] = Field(max_length=255, default=None)
-    email: Optional[str] = Field(max_length=255, default=None)
+    twitter_id: Optional[str] = Field(max_length=255, default=None)
+    twitter_name: Optional[str] = Field(max_length=255, default=None)
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
     balance: Optional[Balance] = None

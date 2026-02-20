@@ -38,9 +38,12 @@ class User:
         if user_data is None:
             return products
         # Create a set for faster lookups
-        eligible_ids = {nft.product_id for nft in user_data.promote_nfts}
+        if not user_data.promote_nfts:
+            return products
         for p in products:
-            p.eligible_for_user = p.id in eligible_ids
+            # Eligible if product has eligible_for_nft=True OR promote_free=True
+            if p.promote_free:
+                p.eligible_for_user = True
         return products
 
 

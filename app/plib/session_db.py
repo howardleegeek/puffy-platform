@@ -1,3 +1,7 @@
+# DEPRECATED: This module is superseded by app.db.cache.CacheDb, which provides
+# a unified Redis-backed session and cache store with configurable settings.
+# Retained for backward compatibility only. Do not use in new code.
+
 from .utils import *
 from pydantic import BaseModel
 import logging
