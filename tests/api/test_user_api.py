@@ -29,4 +29,5 @@ class TestUserMeAPI:
     def test_get_current_user_without_auth(self, test_client):
         """Test that /user/me requires authentication."""
         response = test_client.get("/user/me")
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        # HTTPBearer returns 403 when no Authorization header is provided
+        assert response.status_code == status.HTTP_403_FORBIDDEN

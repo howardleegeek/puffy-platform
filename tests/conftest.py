@@ -6,6 +6,8 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 from typing import Generator, AsyncGenerator
 from dotenv import load_dotenv
+import datetime
+from decimal import Decimal
 
 import pytest
 import pytest_asyncio
@@ -310,3 +312,104 @@ def real_test_client(real_db_session: Session, real_settings: Settings) -> Gener
 
     # Clear overrides
     puffy.dependency_overrides.clear()
+
+
+# ============================================================================
+# Database Entity Fixtures
+# ============================================================================
+
+@pytest.fixture
+def test_user_with_balance(test_db_session: Session):
+    """Create a test user with balance."""
+    from app.models.user import User, Balance
+
+    user = User(
+        id="test_user_123",
+        address="7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+        address_hex="0x7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+        twitter=None,
+        email=None,
+        created_at=datetime.datetime.now(),
+        updated_at=datetime.datetime.now()
+    )
+    test_db_session.add(user)
+
+    balance = Balance(
+        id="test_user_123",
+        referrals=0,
+        indirect_referrals=0,
+        points=100,
+        usd=Decimal("0.00"),
+        total_usd=Decimal("0.00"),
+        updated_at=datetime.datetime.now()
+    )
+    test_db_session.add(balance)
+    test_db_session.commit()
+
+    return user
+
+
+@pytest.fixture
+def test_campaign(test_db_session: Session):
+    """Create a test campaign with a specific ID."""
+    from app.models.product import Campaign
+    from app.enums import Chain, VmType
+
+    campaign = Campaign(
+        id=999,
+        name="Test Campaign",
+        edition="v1",
+        requirement="Hold NFT",
+        collection_address="EQTestCollectionAddress123",
+        collection_name="Test Collection",
+        chain=Chain.TON,
+        vm_type=VmType.TVM
+    )
+    test_db_session.add(campaign)
+    test_db_session.commit()
+
+    return campaign
+
+
+@pytest.fixture
+def test_product(test_db_session: Session):
+    """Create a test product with a specific ID."""
+    from app.models.product import Product
+    from app.enums import ProductType
+
+    product = Product(
+        id="test_product_123",
+        name="Test Product",
+        description="A test product for testing",
+        price=Decimal("99.99"),
+        qty=100,
+        product_type=ProductType.OTHER,
+        passcode_enabled=False,
+        sm_icon_url=None,
+        md_icon_url=None,
+        lg_icon_url=None,
+        image_url=None,
+        reward_points=10,
+        reward_referee_points=5
+    )
+    test_db_session.add(product)
+    test_db_session.commit()
+
+    return product
+
+
+@pytest.fixture
+def test_promote_nft(test_db_session: Session, test_user_with_balance, test_campaign):
+    """Create a test PromoteNft using the provided user_id and campaign_id."""
+    from app.models.user import PromoteNft
+
+    promote_nft = PromoteNft(
+        id=1,
+        user_id=test_user_with_balance.id,
+        nft_address="EQTestNftAddress123456789",
+        campaign_id=test_campaign.id
+    )
+    test_db_session.add(promote_nft)
+    test_db_session.commit()
+
+    return promote_nft

@@ -216,11 +216,12 @@ class TestUserAuthenticationRealHTTP:
         assert data["id"] == test_user_id, f"User ID mismatch: expected {test_user_id}, got {data['id']}"
         assert data["address"] == test_address, f"Address mismatch: expected {test_address}, got {data['address']}"
 
-    def test_user_me_without_token_returns_401(self):
-        """Test that calling /user/me without authentication returns 401."""
+    def test_user_me_without_token_returns_403(self):
+        """Test that calling /user/me without authentication returns 403."""
         response = requests.get(f"{self.BASE_URL}/user/me")
 
-        assert response.status_code == 401, f"Expected 401, got {response.status_code}"
+        # HTTPBearer returns 403 when no Authorization header is provided
+        assert response.status_code == 403, f"Expected 403, got {response.status_code}"
 
     def test_user_me_with_invalid_token_returns_401(self):
         """Test that calling /user/me with invalid token returns 401."""

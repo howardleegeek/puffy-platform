@@ -26,7 +26,7 @@ def start_app():
     if settings.env == "DEV":
         origins = ["*"]  # Replace "*" with specific origins if needed
         app.add_middleware(
-            CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"]
+            CORSMiddleware, allow_origins=origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"]
         )
     Base.metadata.create_all(bind=engine)
     return app
@@ -38,8 +38,9 @@ load_dotenv()
 
 def setup_logging():
     pid = os.getpid()
+    file_name = f"logs/oysrepublic{pid}.log"
     fhandler = logging.handlers.RotatingFileHandler(
-        f'logs/oysrepublic-{pid}.log', mode='a', encoding='utf-8', maxBytes=6000000, backupCount=2)
+        f'logs/oysrepublic.log', mode='a', encoding='utf-8', maxBytes=6000000, backupCount=2)
     fmt = logging.Formatter(
         '{asctime} {thread} {filename}:{lineno} {name} {levelname:8s} {message}', style='{')
     fhandler.setFormatter(fmt)

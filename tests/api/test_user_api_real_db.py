@@ -35,7 +35,8 @@ class TestUserMeAPIRealDB:
     def test_get_current_user_without_auth(self, real_test_client):
         """Test that /user/me requires authentication."""
         response = real_test_client.get("/user/me")
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        # HTTPBearer returns 403 when no Authorization header is provided
+        assert response.status_code == status.HTTP_403_FORBIDDEN
 
 
 @pytest.mark.api
@@ -96,9 +97,11 @@ class TestOrderAPIRealDB:
             "/order/",
             json={"product_id": 1, "quantity": 2}
         )
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        # HTTPBearer returns 403 when no Authorization header is provided
+        assert response.status_code == status.HTTP_403_FORBIDDEN
 
     def test_get_orders_without_auth(self, real_test_client):
         """Test that getting orders requires authentication."""
         response = real_test_client.get("/order/")
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        # HTTPBearer returns 403 when no Authorization header is provided
+        assert response.status_code == status.HTTP_403_FORBIDDEN
