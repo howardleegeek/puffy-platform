@@ -41,49 +41,71 @@ class VerifyNestedReq(BaseModel):
 
 
 class DeviceQuoteReq(BaseModel):
-    variant: str
-    colorway: Optional[str] = None
-    shipping_address: Dict[str, Any]
-    pass_code: Optional[str] = None
+    """Frontend DeviceQuoteRequest shape."""
+    device_pass_code: Optional[str] = None
+    pay_device_with: str = "usdt"
+    pay_shipping_with: str = "usdt"
     referral_code: Optional[str] = None
+    variant: Optional[str] = "vape"
+    colorway: Optional[str] = None
 
 
 class DeviceQuoteResponse(BaseModel):
-    subtotal: Decimal = Decimal("0")
-    shipping_fee: Decimal = Decimal("0")
-    total: Decimal = Decimal("0")
-    currency: str = "USD"
-    items: List[Dict[str, Any]] = []
+    """Frontend DeviceQuoteResponse shape."""
+    device_price_usdt: float = 0
+    device_price_points: int = 0
+    shipping_usdt: float = 0
+    shipping_points: int = 0
+    total_usdt: float = 0
+    total_points: int = 0
+    currency: str = "USDT"
 
 
 class DeviceOrderLineItem(BaseModel):
-    variant: str
-    colorway: Optional[str] = None
-    qty: int = 1
+    variant: str = "vape"
+    colorway: str = ""
+    quantity: int = 1
 
 
 class DeviceOrderReq(BaseModel):
-    line_items: List[DeviceOrderLineItem]
+    """Frontend CreateDeviceOrderRequest shape."""
     shipping_address: Dict[str, Any]
-    pass_code: Optional[str] = None
+    device_pass_code: Optional[str] = None
+    pay_device_with: str = "usdt"
+    pay_shipping_with: str = "usdt"
     referral_code: Optional[str] = None
+    variant: Optional[str] = "vape"
+    colorway: Optional[str] = None
+    line_items: Optional[List[DeviceOrderLineItem]] = None
+
+
+class CreateOrderResponse(BaseModel):
+    """Frontend CreateDeviceOrderResponse / CreatePodsOrderResponse shape."""
+    order_id: str
+    status: str = "created"
+    payment_url: Optional[str] = None
 
 
 class PodsLineItem(BaseModel):
     flavor: str
     nicotine: str
-    qty: int = 1
+    quantity: int = 1
 
 
 class PodsOrderReq(BaseModel):
+    """Frontend CreatePodsOrderRequest shape."""
     line_items: List[PodsLineItem]
     shipping_address: Dict[str, Any]
-    pass_code: Optional[str] = None
     referral_code: Optional[str] = None
 
 
 class UpdateEmailReq(BaseModel):
     email: str
+
+
+class EmailCodeReq(BaseModel):
+    email: str
+    code: Optional[str] = None
 
 
 class UpdateWalletReq(BaseModel):
@@ -277,13 +299,13 @@ def adapter_update_email(
 
 
 @router.post("/user/email/send-code")
-def adapter_email_send_code(user: UserAuthDep):
+def adapter_email_send_code(req: UpdateEmailReq, user: UserAuthDep):
     """Stub -- email verification code sending."""
     return {"success": True, "message": "Code sent (stub)"}
 
 
 @router.post("/user/email/verify-code")
-def adapter_email_verify_code(user: UserAuthDep):
+def adapter_email_verify_code(req: EmailCodeReq, user: UserAuthDep):
     """Stub -- email verification code validation."""
     return {"success": True, "message": "Verified (stub)"}
 
@@ -321,21 +343,12 @@ def adapter_device_pass_summary(
     user: UserAuthDep,
     user_service: UserServiceDep,
 ):
-    """Check user's pass-code availability."""
+    """Check user's pass-code availability. Frontend expects { available: number }."""
     user_obj = user_service.get_user(id=user.id)
+    available = 0
     if user_obj and user_obj.pass_code:
-        return {
-            "has_pass_code": True,
-            "pass_code": user_obj.pass_code.pass_code,
-            "max_uses": user_obj.pass_code.max_uses,
-            "current_uses": user_obj.pass_code.current_uses,
-        }
-    return {
-        "has_pass_code": False,
-        "pass_code": None,
-        "max_uses": 0,
-        "current_uses": 0,
-    }
+        available = max(0, user_obj.pass_code.max_uses - user_obj.pass_code.current_uses)
+    return {"available": available}
 
 
 @router.post("/device-pass")
@@ -362,33 +375,34 @@ async def adapter_device_quote(
     product_service: ProductServiceDep,
     order_service: OrderServiceDep,
 ) -> DeviceQuoteResponse:
-    """Build a dry-run order from variant + shipping address."""
-    product_id = await _resolve_product_id(req.variant, product_service)
-    shipping = _map_shipping_address(req.shipping_address)
+    """Build a dry-run order from variant. Returns frontend-expected quote shape."""
+    product_id = await _resolve_product_id(req.variant or "vape", product_service)
+
+    # Use a dummy shipping address for quote calculation
+    dummy_shipping = schemas.ShippingAddress(
+        name="Quote", email="quote@example.com",
+        address_line_1="N/A", city="N/A", country="US", postal_code="00000",
+    )
 
     order_create = schemas.OrderCreate(
-        shipping_address=shipping,
+        shipping_address=dummy_shipping,
         order_items=[schemas.OrderItemCreate(product_id=product_id, qty=1)],
         referral_code=req.referral_code,
-        pass_code=req.pass_code,
+        pass_code=req.device_pass_code,
     )
 
     try:
         order = order_service.dry_run_create_order(user, order_create)
-        items_out = []
-        if order.items:
-            for item in order.items:
-                items_out.append({
-                    "product_id": item.product_id,
-                    "qty": item.qty,
-                    "price": str(item.price),
-                })
+        device_price = float(order.price or 0)
+        shipping = float(order.shipping_fee or 0)
         return DeviceQuoteResponse(
-            subtotal=order.price or Decimal("0"),
-            shipping_fee=order.shipping_fee or Decimal("0"),
-            total=order.total_amount or Decimal("0"),
-            currency="USD",
-            items=items_out,
+            device_price_usdt=device_price,
+            device_price_points=0,
+            shipping_usdt=shipping,
+            shipping_points=0,
+            total_usdt=float(order.total_amount or 0),
+            total_points=0,
+            currency="USDT",
         )
     except Exception as err:
         logger.error("device quote failed: %s", err)
@@ -401,25 +415,33 @@ async def adapter_device_orders(
     user: UserAuthDep,
     product_service: ProductServiceDep,
     order_service: OrderServiceDep,
-):
+) -> CreateOrderResponse:
     """Translate variant/colorway/line_items to OrderCreate with product_ids."""
     shipping = _map_shipping_address(req.shipping_address)
 
     order_items = []
-    for li in req.line_items:
-        product_id = await _resolve_product_id(li.variant, product_service)
-        order_items.append(schemas.OrderItemCreate(product_id=product_id, qty=li.qty))
+    if req.line_items:
+        for li in req.line_items:
+            product_id = await _resolve_product_id(li.variant, product_service)
+            order_items.append(schemas.OrderItemCreate(product_id=product_id, qty=li.quantity))
+    else:
+        # Single item from top-level variant
+        product_id = await _resolve_product_id(req.variant or "vape", product_service)
+        order_items.append(schemas.OrderItemCreate(product_id=product_id, qty=1))
 
     order_create = schemas.OrderCreate(
         shipping_address=shipping,
         order_items=order_items,
         referral_code=req.referral_code,
-        pass_code=req.pass_code,
+        pass_code=req.device_pass_code,
     )
 
     try:
         order = order_service.create_order(user, order_create)
-        return order
+        return CreateOrderResponse(
+            order_id=order.id,
+            status=order.status.value.lower() if order.status else "created",
+        )
     except Exception as err:
         logger.error("device order failed: %s", err)
         raise HTTPException(status_code=400, detail=str(err))
@@ -435,25 +457,27 @@ async def adapter_pods_orders(
     user: UserAuthDep,
     product_service: ProductServiceDep,
     order_service: OrderServiceDep,
-):
+) -> CreateOrderResponse:
     """Translate line_items (flavor+nicotine+quantity) to OrderCreate."""
     shipping = _map_shipping_address(req.shipping_address)
 
     order_items = []
     for li in req.line_items:
         product_id = await _resolve_pods_product_id(li.flavor, li.nicotine, product_service)
-        order_items.append(schemas.OrderItemCreate(product_id=product_id, qty=li.qty))
+        order_items.append(schemas.OrderItemCreate(product_id=product_id, qty=li.quantity))
 
     order_create = schemas.OrderCreate(
         shipping_address=shipping,
         order_items=order_items,
         referral_code=req.referral_code,
-        pass_code=req.pass_code,
     )
 
     try:
         order = order_service.create_order(user, order_create)
-        return order
+        return CreateOrderResponse(
+            order_id=order.id,
+            status=order.status.value.lower() if order.status else "created",
+        )
     except Exception as err:
         logger.error("pods order failed: %s", err)
         raise HTTPException(status_code=400, detail=str(err))
@@ -471,25 +495,30 @@ def adapter_campaigns():
 
 @router.get("/campaigns/{campaign}")
 def adapter_campaign_detail(campaign: str):
-    """Stub -- single campaign info."""
+    """Stub -- single campaign info. Returns shape frontend expects."""
     return {
-        "id": campaign,
+        "campaign_id": 0,
         "name": campaign,
+        "description": "Campaign not available",
+        "collection_address": "",
         "is_ready": False,
         "is_active": False,
+        "eligible_methods": [],
+        "campaign_activities": [],
+        "campaign_promotions": [],
         "start_date": None,
         "end_date": None,
     }
 
 
 @router.get("/campaigns/{campaign}/check-eligible")
-def adapter_campaign_check_eligible(campaign: str, user: UserAuthDep):
-    """Stub -- campaign eligibility check."""
+def adapter_campaign_check_eligible(campaign: str, wallet: Optional[str] = None):
+    """Stub -- campaign eligibility check. Frontend sends wallet as query param."""
     return {"is_eligible": False, "msg": "Campaign system not yet available"}
 
 
 @router.get("/campaigns/{campaign}/check-eligible-dryrun")
-def adapter_campaign_check_eligible_dryrun(campaign: str, user: UserAuthDep):
+def adapter_campaign_check_eligible_dryrun(campaign: str, wallet: Optional[str] = None):
     """Stub -- campaign eligibility dry-run."""
     return {"is_eligible": False, "msg": "Campaign system not yet available"}
 
